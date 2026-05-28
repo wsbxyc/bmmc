@@ -1,0 +1,188 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.edu.b_f_m_share.mapper.UserMapper">
+
+    <!-- 实体类与数据库字段映射结果集 -->
+    <resultMap id="BaseResultMap" type="com.edu.b_f_m_share.entity.User">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="username" property="username" jdbcType="VARCHAR"/>
+        <result column="email" property="email" jdbcType="VARCHAR"/>
+        <result column="password" property="password" jdbcType="VARCHAR"/>
+        <result column="avatar" property="avatar" jdbcType="VARCHAR"/>
+        <result column="address" property="address" jdbcType="VARCHAR"/>
+        <result column="birthday" property="birthday" jdbcType="DATE"/>
+        <result column="sex" property="sex" jdbcType="INTEGER"/>
+        <result column="hobby" property="hobby" jdbcType="VARCHAR"/>
+        <result column="intro" property="intro" jdbcType="VARCHAR"/>
+        <result column="fans_count" property="fansCount" jdbcType="INTEGER"/>
+        <result column="user_type" property="userType" jdbcType="INTEGER"/>
+        <result column="status" property="status" jdbcType="INTEGER"/>
+        <result column="disable_end_time" property="disableEndTime" jdbcType="TIMESTAMP"/>
+        <result column="violate_count" property="violateCount" jdbcType="INTEGER"/>
+        <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
+        <result column="update_time" property="updateTime" jdbcType="TIMESTAMP"/>
+        <result column="is_deleted" property="isDeleted" jdbcType="INTEGER"/>
+        <result column="profile_visible" property="profileVisible" jdbcType="INTEGER"/>
+    </resultMap>
+
+    <!-- 搜索结果映射（用于搜索功能） -->
+    <resultMap id="UserSimpleVOMap" type="com.edu.b_f_m_share.vo.UserSimpleVO">
+        <id property="id" column="id"/>
+        <result property="username" column="username"/>
+        <result property="nickname" column="nickname"/>
+        <result property="avatar" column="avatar"/>
+        <result property="bio" column="intro"/>
+        <result property="fansCount" column="fans_count"/>
+        <result property="isFollowed" column="is_followed"/>
+        <!-- 好友相关字段需要在service层单独处理，这里先注释掉
+        <result property="isFriend" column="is_friend"/>
+        <result property="hasPendingRequest" column="has_pending_request"/>
+        <result property="friendStatusDesc" column="friend_status_desc"/>
+        -->
+    </resultMap>
+
+    <!-- 基础字段列表（用于BaseResultMap） -->
+    <sql id="Base_Column_List">
+        id, username, email, password, avatar, address, birthday, sex, intro, hobby,
+        fans_count, user_type, status, disable_end_time, violate_count, create_time, update_time, is_deleted, profile_visible
+    </sql>
+
+    <!-- 简单字段列表（用于UserSimpleVO） -->
+    <sql id="Simple_Column_List">
+        id, username, nickname, avatar, intro, fans_count
+    </sql>
+
+    <!-- 根据邮箱查询用户 -->
+    <select id="getByEmail" parameterType="string" resultMap="BaseResultMap">
+        SELECT
+        <include refid="Base_Column_List" />
+        FROM user
+        WHERE email = #{email}
+        LIMIT 1
+    </select>
+
+    <!-- 根据用户名查询用户 -->
+    <select id="getByUsername" parameterType="string" resultMap="BaseResultMap">
+        SELECT
+        <include refid="Base_Column_List" />
+        FROM user
+        WHERE username = #{username}
+        LIMIT 1
+    </select>
+
+    <!-- 根据ID查询用户 -->
+    <select id="getById" parameterType="long" resultMap="BaseResultMap">
+        SELECT
+        <include refid="Base_Column_List" />
+        FROM user
+        WHERE id = #{id}
+    </select>
+
+    <!-- 插入用户 -->
+    <insert id="insert" parameterType="com.edu.b_f_m_share.entity.User" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO user (
+            username,
+            email,
+            password,
+            avatar,
+            status,
+            create_time,
+            update_time
+        ) VALUES (
+                     #{username},
+                     #{email},
+                     #{password},
+                     #{avatar},
+                     #{status},
+                     #{createTime},
+                     #{updateTime}
+                 )
+    </insert>
+
+    <!-- 更新用户信息 -->
+    <update id="update" parameterType="com.edu.b_f_m_share.entity.User">
+        UPDATE user
+        <set>
+            <if test="username != null">username = #{username},</if>
+            <if test="avatar != null">avatar = #{avatar},</if>
+            <if test="address != null">address = #{address},</if>
+            <if test="birthday != null">birthday = #{birthday},</if>
+            <if test="sex != null">sex = #{sex},</if>
+            <if test="intro != null">intro = #{intro},</if>
+            <if test="hobby != null">hobby = #{hobby},</if>
+            <if test="fansCount != null">fans_count = #{fansCount},</if>
+            <if test="userType != null">user_type = #{userType},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="disableEndTime != null">disable_end_time = #{disableEndTime},</if>
+            <if test="violateCount != null">violate_count = #{violateCount},</if>
+            <if test="profileVisible != null">profile_visible = #{profileVisible},</if>
+            update_time = #{updateTime}
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <!-- 根据邮箱和密码查询用户 -->
+    <select id="getByEmailAndPassword" parameterType="map" resultMap="BaseResultMap">
+        SELECT
+        <include refid="Base_Column_List" />
+        FROM user
+        WHERE email = #{email} AND password = #{password}
+        LIMIT 1
+    </select>
+
+    <!-- 检查邮箱是否存在 -->
+    <select id="countByEmail" parameterType="string" resultType="int">
+        SELECT COUNT(*)
+        FROM user
+        WHERE email = #{email}
+    </select>
+
+    <!-- 检查用户名是否存在 -->
+    <select id="countByUsername" parameterType="string" resultType="int">
+        SELECT COUNT(*)
+        FROM user
+        WHERE username = #{username}
+    </select>
+
+    <!-- 检查用户名是否存在（排除指定ID） -->
+    <select id="countByUsernameExcludeId" parameterType="map" resultType="int">
+        SELECT COUNT(*)
+        FROM user
+        WHERE username = #{username} AND id != #{id}
+    </select>
+
+    <!-- 专门更新密码的方法 -->
+    <update id="updatePassword">
+        UPDATE user
+        SET password = #{password},
+            update_time = #{updateTime}
+        WHERE id = #{id}
+    </update>
+
+    <!-- 搜索用户（根据关键词搜索用户名、昵称、简介） -->
+    <select id="searchUsers" parameterType="string" resultMap="UserSimpleVOMap">
+        SELECT
+        <include refid="Simple_Column_List" />
+        FROM user
+        WHERE is_deleted = 0
+        AND (username LIKE CONCAT('%', #{keyword}, '%')
+        OR nickname LIKE CONCAT('%', #{keyword}, '%')
+        OR intro LIKE CONCAT('%', #{keyword}, '%'))
+        ORDER BY fans_count DESC
+        LIMIT 50
+    </select>
+
+    <!-- 批量查询用户简单信息 -->
+    <select id="listUserSimpleByIds" parameterType="list" resultMap="UserSimpleVOMap">
+        SELECT
+        <include refid="Simple_Column_List" />
+        FROM user
+        WHERE id IN
+        <foreach collection="list" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+        AND is_deleted = 0
+    </select>
+
+</mapper>

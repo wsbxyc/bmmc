@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.edu.b_f_m_share.mapper.ReportMapper">
+
+    <!-- 表名，如果表名是关键字可以加反引号 -->
+    <sql id="table_name">`t_report`</sql>
+
+    <!-- 基础字段映射 - 修正LONGVARCHAR警告 -->
+    <resultMap id="BaseResultMap" type="com.edu.b_f_m_share.entity.Report">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="report_user_id" property="reportUserId" jdbcType="BIGINT"/>
+        <result column="target_type" property="targetType" jdbcType="TINYINT"/>
+        <result column="target_id" property="targetId" jdbcType="BIGINT"/>
+        <!-- 将LONGVARCHAR改为VARCHAR，或者使用CLOB -->
+        <result column="target_content" property="targetContent" jdbcType="VARCHAR"/>
+        <result column="report_content" property="reportContent" jdbcType="VARCHAR"/>
+        <result column="report_time" property="reportTime" jdbcType="TIMESTAMP"/>
+        <result column="audit_status" property="auditStatus" jdbcType="TINYINT"/>
+        <result column="audit_admin_id" property="auditAdminId" jdbcType="BIGINT"/>
+        <result column="audit_time" property="auditTime" jdbcType="TIMESTAMP"/>
+        <result column="is_deleted" property="isDeleted" jdbcType="TINYINT"/>
+    </resultMap>
+
+    <!-- 基础字段列表 - 给关键字加反引号 -->
+    <sql id="Base_Column_List">
+        `id`, `report_user_id`, `target_type`, `target_id`, `target_content`,
+        `report_content`, `report_time`, `audit_status`, `audit_admin_id`,
+        `audit_time`, `is_deleted`
+    </sql>
+
+    <!-- 插入举报记录 - 显式列出所有字段，解决没有默认值的警告 -->
+    <insert id="insert" parameterType="com.edu.b_f_m_share.entity.Report">
+        INSERT INTO `t_report` (
+            `id`,
+            `report_user_id`,
+            `target_id`,
+            `target_type`,
+            `target_content`,
+            `report_content`,
+            `report_time`,
+            `audit_status`,
+            `audit_admin_id`,
+            `audit_time`,
+            `is_deleted`
+        ) VALUES (
+                     #{id},
+                     #{reportUserId},
+                     #{targetId},
+                     #{targetType},
+                     #{targetContent},
+                     #{reportContent},
+                     #{reportTime},
+                     #{auditStatus},
+                     #{auditAdminId},
+                     #{auditTime},
+                     #{isDeleted}
+                 )
+    </insert>
+
+    <!-- 根据ID查询 -->
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM `t_report`
+        WHERE `id` = #{id} AND `is_deleted` = 0
+    </select>
+
+    <!-- 更新举报信息 - 只更新需要修改的字段 -->
+    <update id="updateById" parameterType="com.edu.b_f_m_share.entity.Report">
+        UPDATE `t_report`
+        <set>
+            <if test="auditStatus != null">`audit_status` = #{auditStatus},</if>
+            <if test="auditAdminId != null">`audit_admin_id` = #{auditAdminId},</if>
+            <if test="auditTime != null">`audit_time` = #{auditTime},</if>
+            <if test="isDeleted != null">`is_deleted` = #{isDeleted},</if>
+        </set>
+        WHERE `id` = #{id}
+    </update>
+
+    <!-- 根据用户和目标查询举报 -->
+    <select id="findByUserAndTarget" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM `t_report`
+        WHERE `report_user_id` = #{userId}
+        AND `target_id` = #{targetId}
+        AND `target_type` = #{targetType}
+        AND `is_deleted` = 0
+        LIMIT 1
+    </select>
+
+    <!-- 根据条件统计总数 -->
+    <select id="countByCondition" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM `t_report`
+        WHERE `is_deleted` = 0
+        <if test="auditStatus != null">
+            AND `audit_status` = #{auditStatus}
+        </if>
+        <if test="targetType != null">
+            AND `target_type` = #{targetType}
+        </if>
+    </select>
+
+    <!-- 根据条件分页查询 - 修正LIMIT关键字问题，使用CDATA或加引号 -->
+    <select id="selectByCondition" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM `t_report`
+        WHERE `is_deleted` = 0
+        <if test="auditStatus != null">
+            AND `audit_status` = #{auditStatus}
+        </if>
+        <if test="targetType != null">
+            AND `target_type` = #{targetType}
+        </if>
+        ORDER BY `report_time` DESC
+        <!-- 方法1：使用CDATA -->
+        <![CDATA[
+        LIMIT #{offset}, #{limit}
+        ]]>
+    </select>
+
+    <!-- 或者方法2：使用变量替换，避免LIMIT关键字问题 -->
+    <!--
+    <select id="selectByCondition" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM `t_report`
+        WHERE `is_deleted` = 0
+        <if test="auditStatus != null">
+            AND `audit_status` = #{auditStatus}
+        </if>
+        <if test="targetType != null">
+            AND `target_type` = #{targetType}
+        </if>
+        ORDER BY `report_time` DESC
+        LIMIT ${offset}, ${limit}
+    </select>
+    -->
+
+    <!-- 批量更新审核状态 -->
+    <update id="batchUpdateAuditStatus">
+        UPDATE `t_report`
+        SET `audit_status` = #{auditStatus},
+        `audit_admin_id` = #{adminId},
+        `audit_time` = #{auditTime}
+        WHERE `id` IN
+        <foreach collection="reportIds" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+        AND `audit_status` = 0
+        AND `is_deleted` = 0
+    </update>
+
+</mapper>

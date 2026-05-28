@@ -1,0 +1,333 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.edu.b_f_m_share.mapper.BookMapper">
+
+    <!-- 结果映射 -->
+    <resultMap id="BookResultMap" type="com.edu.b_f_m_share.entity.Book">
+        <id property="id" column="id"/>
+        <result property="bookName" column="book_name"/>
+        <result property="author" column="author"/>
+        <result property="publisher" column="publisher"/>
+        <result property="publishDate" column="publish_date"/>
+        <result property="isbn" column="isbn"/>
+        <result property="coverUrl" column="cover_url"/>
+        <result property="intro" column="intro"/>
+        <result property="averageScore" column="average_score"/>
+        <result property="category" column="category"/>
+        <result property="pageCount" column="page_count"/>
+        <result property="rankType" column="rank_type"/>
+        <result property="commentCount" column="comment_count"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+        <result property="isDeleted" column="is_deleted"/>
+    </resultMap>
+
+    <!-- 通用查询列 -->
+    <sql id="Base_Column_List">
+        id, book_name, author, publisher, publish_date, isbn, cover_url, intro,
+        average_score, category, page_count, rank_type, comment_count,
+        create_time, update_time, is_deleted
+    </sql>
+
+    <!-- ========== 基础CRUD ========== -->
+
+    <select id="getById" resultMap="BookResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM book
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+
+    <select id="getAllBook" resultMap="BookResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM book
+        WHERE is_deleted = 0
+        ORDER BY create_time DESC
+    </select>
+
+    <insert id="insert" parameterType="com.edu.b_f_m_share.entity.Book" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO book (
+            book_name, author, publisher, publish_date, isbn, cover_url, intro,
+            average_score, category, page_count, rank_type, comment_count
+        ) VALUES (
+                     #{bookName}, #{author}, #{publisher}, #{publishDate}, #{isbn}, #{coverUrl}, #{intro},
+                     #{averageScore}, #{category}, #{pageCount}, #{rankType}, #{commentCount}
+                 )
+    </insert>
+
+    <update id="update" parameterType="com.edu.b_f_m_share.entity.Book">
+        UPDATE book
+        <set>
+            <if test="bookName != null">book_name = #{bookName},</if>
+            <if test="author != null">author = #{author},</if>
+            <if test="publisher != null">publisher = #{publisher},</if>
+            <if test="publishDate != null">publish_date = #{publishDate},</if>
+            <if test="isbn != null">isbn = #{isbn},</if>
+            <if test="coverUrl != null">cover_url = #{coverUrl},</if>
+            <if test="intro != null">intro = #{intro},</if>
+            <if test="category != null">category = #{category},</if>
+            <if test="pageCount != null">page_count = #{pageCount},</if>
+            <if test="rankType != null">rank_type = #{rankType},</if>
+            update_time = NOW()
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <update id="delete">
+        UPDATE book
+        SET is_deleted = 1, update_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+
+    <!-- ========== 榜单查询 ========== -->
+
+    <select id="getBookChart" resultMap="BookResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM book
+        <where>
+            is_deleted = 0
+            <choose>
+                <when test="chartType == 'high'">
+                    AND rank_type = 1  <!-- 高分图书 -->
+                </when>
+                <when test="chartType == 'recommend'">
+                    AND rank_type = 2  <!-- 推荐书籍 -->
+                </when>
+            </choose>
+        </where>
+        ORDER BY
+        <choose>
+            <when test="chartType == 'high'">
+                average_score DESC, comment_count DESC
+            </when>
+            <otherwise>
+                create_time DESC, average_score DESC
+            </otherwise>
+        </choose>
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="getBookChartTotal" resultType="java.lang.Long">
+        SELECT count(*)
+        FROM book
+        <where>
+            is_deleted = 0
+            <choose>
+                <when test="chartType == 'high'">
+                    AND rank_type = 1
+                </when>
+                <when test="chartType == 'recommend'">
+                    AND rank_type = 2
+                </when>
+            </choose>
+        </where>
+    </select>
+
+    <!-- ========== 分类查询 ========== -->
+
+    <select id="getBooksByCategory" resultMap="BookResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM book
+        WHERE is_deleted = 0 AND category LIKE CONCAT('%', #{category}, '%')
+        ORDER BY average_score DESC, create_time DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="getBooksCountByCategory" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM book
+        WHERE is_deleted = 0 AND category LIKE CONCAT('%', #{category}, '%')
+    </select>
+
+
+    <!-- ========== 用户图书状态 ========== -->
+
+    <select id="getUserBookStatus" resultType="java.lang.Integer">
+        SELECT status
+        FROM user_book
+        WHERE user_id = #{userId} AND book_id = #{bookId} AND is_deleted = 0
+    </select>
+
+    <insert id="insertUserBook">
+        INSERT INTO user_book (user_id, book_id, status, create_time, update_time)
+        VALUES (#{userId}, #{bookId}, #{status}, NOW(), NOW())
+    </insert>
+
+    <update id="updateUserBook">
+        UPDATE user_book
+        SET status = #{status}, update_time = NOW()
+        WHERE user_id = #{userId} AND book_id = #{bookId} AND is_deleted = 0
+    </update>
+
+    <update id="deleteUserBook">
+        UPDATE user_book
+        SET is_deleted = 1, update_time = NOW()
+        WHERE user_id = #{userId} AND book_id = #{bookId} AND is_deleted = 0
+    </update>
+
+    <select id="getUserBookListByStatus" resultMap="BookResultMap">
+        SELECT
+            b.id, b.book_name, b.author, b.publisher, b.publish_date,
+            b.isbn, b.cover_url, b.intro, b.average_score, b.category,
+            b.page_count, b.rank_type, b.comment_count, b.create_time
+        FROM book b
+                 INNER JOIN user_book ub ON b.id = ub.book_id
+        WHERE ub.user_id = #{userId}
+          <if test="status != null and status != 0">
+            AND ub.status = #{status}
+          </if>
+          AND ub.is_deleted = 0
+          AND b.is_deleted = 0
+        ORDER BY ub.update_time DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="getUserBookCountByStatus" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM user_book
+        WHERE user_id = #{userId}
+        <if test="status != null and status != 0">
+            AND status = #{status}
+        </if>
+        AND is_deleted = 0
+    </select>
+
+    <select id="getUserCountByStatus" resultType="java.lang.Integer">
+        SELECT COUNT(*)
+        FROM user_book
+        WHERE book_id = #{bookId} AND status = #{status} AND is_deleted = 0
+    </select>
+
+
+    <!-- ========== 评论相关 ========== -->
+
+    <update id="incrementCommentCount">
+        UPDATE book
+        SET comment_count = IFNULL(comment_count, 0) + 1,
+            update_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <update id="decrementCommentCount">
+        UPDATE book
+        SET comment_count = GREATEST(IFNULL(comment_count, 1) - 1, 0),
+            update_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <!-- ========== 评论相关 ========== -->
+
+    <select id="getCommentCount" resultType="java.lang.Integer">
+        SELECT COUNT(*)
+        FROM t_comment
+        WHERE target_type = 1
+        AND target_id = #{bookId}
+        AND status = 1
+        AND audit_status = 1  <!-- 只统计通过审核的评论 -->
+    </select>
+
+    <!-- ========== 评分相关 ========== -->
+
+    <update id="updateRating">
+        UPDATE book
+        SET average_score = #{rating},
+            update_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <select id="getAverageRating" resultType="java.lang.Double">
+        SELECT AVG(rating)
+        FROM t_comment
+        WHERE target_type = 1
+        AND target_id = #{bookId}
+        AND rating IS NOT NULL
+        AND status = 1
+        AND audit_status = 1  <!-- 只统计通过审核的评分 -->
+    </select>
+
+    <!-- 评分分布查询 - 修正版 -->
+    <select id="getRatingDistribution" resultType="java.util.Map">
+        SELECT
+        rating,
+        COUNT(*) as count
+        FROM t_comment
+        WHERE target_type = 1
+        AND target_id = #{bookId}
+        AND rating IS NOT NULL
+        AND status = 1
+        AND audit_status = 1  <!-- 只统计通过审核的评分 -->
+        GROUP BY rating
+        ORDER BY rating
+    </select>
+
+
+    <!-- ========== 统计数据 ========== -->
+
+    <!-- 修正：返回单行Map，不需要@MapKey -->
+    <select id="getBookStats" resultType="java.util.Map">
+        SELECT
+            b.id,
+            b.book_name as bookName,
+            b.author,
+            b.publisher,
+            b.publish_date as publishDate,
+            b.isbn,
+            b.cover_url as coverUrl,
+            b.intro,
+            COALESCE(b.average_score, 0) as averageScore,
+            b.category,
+            COALESCE(b.page_count, 0) as pageCount,
+            b.rank_type as rankType,
+            COALESCE(b.comment_count, 0) as commentCount,
+            b.create_time as createTime,
+            b.update_time as updateTime,
+            -- 用户状态统计
+            COALESCE(want.want_count, 0) as wantCount,
+            COALESCE(reading.reading_count, 0) as readingCount,
+            COALESCE(read.read_count, 0) as readCount
+        FROM book b
+                 LEFT JOIN (
+            SELECT book_id, COUNT(*) as want_count
+            FROM user_book
+            WHERE status = 1 AND is_deleted = 0
+            GROUP BY book_id
+        ) want ON b.id = want.book_id
+                 LEFT JOIN (
+            SELECT book_id, COUNT(*) as reading_count
+            FROM user_book
+            WHERE status = 2 AND is_deleted = 0
+            GROUP BY book_id
+        ) reading ON b.id = reading.book_id
+                 LEFT JOIN (
+            SELECT book_id, COUNT(*) as read_count
+            FROM user_book
+            WHERE status = 3 AND is_deleted = 0
+            GROUP BY book_id
+        ) `read` ON b.id = `read`.book_id
+        WHERE b.id = #{bookId} AND b.is_deleted = 0
+    </select>
+
+    <select id="getBookList" resultMap="BookResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM book
+        WHERE is_deleted = 0
+        ORDER BY create_time DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="getBookTotal" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM book
+        WHERE is_deleted = 0
+    </select>
+    <!-- 随机获取推荐图书 -->
+    <select id="getRecommendBooks" resultMap="BookResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM book
+        WHERE is_deleted = 0
+        ORDER BY RAND()
+        LIMIT #{limit}
+    </select>
+</mapper>

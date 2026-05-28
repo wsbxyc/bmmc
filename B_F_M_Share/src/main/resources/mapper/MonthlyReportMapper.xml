@@ -1,0 +1,501 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.edu.b_f_m_share.mapper.MonthlyReportMapper">
+
+    <!-- 结果映射 -->
+    <resultMap id="ReportResultMap" type="com.edu.b_f_m_share.entity.MonthlyReport">
+        <id property="id" column="id"/>
+        <result property="userId" column="user_id"/>
+        <result property="year" column="year"/>
+        <result property="month" column="month"/>
+        <result property="title" column="title"/>
+        <result property="summary" column="summary"/>
+        <result property="bookStats" column="book_stats"/>
+        <result property="filmStats" column="film_stats"/>
+        <result property="musicStats" column="music_stats"/>
+        <result property="overview" column="overview"/>
+        <result property="generateTime" column="generate_time"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+        <result property="isDeleted" column="is_deleted"/>
+    </resultMap>
+
+    <!-- 通用查询列 -->
+    <sql id="Base_Column_List">
+        id, user_id, year, month, title, summary, book_stats, film_stats, music_stats,
+        overview, generate_time, create_time, update_time, is_deleted
+    </sql>
+
+    <!-- ========== 基础CRUD ========== -->
+
+    <select id="getById" resultMap="ReportResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM monthly_report
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+
+    <select id="getByIdIgnoreStatus" resultMap="ReportResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM monthly_report
+        WHERE id = #{id}
+    </select>
+
+    <insert id="insert" parameterType="com.edu.b_f_m_share.entity.MonthlyReport" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO monthly_report (
+            user_id, year, month, title, summary, book_stats, film_stats,
+            music_stats, overview, generate_time
+        ) VALUES (
+                     #{userId}, #{year}, #{month}, #{title}, #{summary}, #{bookStats},
+                     #{filmStats}, #{musicStats}, #{overview}, #{generateTime}
+                 )
+    </insert>
+
+    <delete id="delete">
+        DELETE FROM monthly_report
+        WHERE id = #{id}
+    </delete>
+
+    <select id="getReportList" resultMap="ReportResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM monthly_report
+        WHERE user_id = #{userId} AND is_deleted = 0
+        <if test="query.year != null">
+            AND year = #{query.year}
+        </if>
+        <if test="query.month != null">
+            AND month = #{query.month}
+        </if>
+        ORDER BY year DESC, month DESC
+        LIMIT #{query.offset}, #{query.pageSize}
+    </select>
+
+    <select id="getReportTotal" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM monthly_report
+        WHERE user_id = #{userId} AND is_deleted = 0
+        <if test="query.year != null">
+            AND year = #{query.year}
+        </if>
+        <if test="query.month != null">
+            AND month = #{query.month}
+        </if>
+    </select>
+
+    <select id="getReportByYearMonth" resultMap="ReportResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM monthly_report
+        WHERE user_id = #{userId} AND year = #{year} AND month = #{month} AND is_deleted = 0
+    </select>
+
+    <select id="getLatestReport" resultMap="ReportResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM monthly_report
+        WHERE user_id = #{userId} AND is_deleted = 0
+        ORDER BY year DESC, month DESC
+        LIMIT 1
+    </select>
+
+    <!-- ========== 统计数据 - 全部添加了key字段用于@MapKey ========== -->
+
+    <!-- 图书月度统计 - 添加stat_type字段作为Map的key -->
+    <select id="getBookStatsByMonth" resultType="java.util.Map">
+        SELECT
+            'book_stats' as stat_type,
+            COALESCE(COUNT(DISTINCT CASE WHEN ub.status = 3 THEN ub.book_id END), 0) as readCount,
+            COALESCE(COUNT(DISTINCT CASE WHEN ub.status = 2 THEN ub.book_id END), 0) as readingCount,
+            COALESCE(COUNT(DISTINCT CASE WHEN ub.status = 1 THEN ub.book_id END), 0) as wantCount,
+            COALESCE(COUNT(DISTINCT tc.id), 0) as reviewCount,
+            COALESCE(ROUND(AVG(CASE WHEN tc.rating > 0 THEN tc.rating END), 1), 0) as averageRating
+        FROM user_book ub
+                 LEFT JOIN t_comment tc ON tc.target_type = 1
+            AND tc.target_id = ub.book_id
+            AND tc.user_id = ub.user_id
+            AND tc.status = 1
+            AND DATE(tc.create_time) BETWEEN DATE(#{params.startDate}) AND DATE(#{params.endDate})
+        WHERE ub.user_id = #{params.userId}
+          AND ub.is_deleted = 0
+          AND DATE(ub.create_time) BETWEEN DATE(#{params.startDate}) AND DATE(#{params.endDate})
+    </select>
+
+    <!-- 电影月度统计 - 添加stat_type字段作为Map的key -->
+    <select id="getFilmStatsByMonth" resultType="java.util.Map">
+        SELECT
+            'film_stats' as stat_type,
+            COALESCE(COUNT(DISTINCT CASE WHEN uf.status = 3 THEN uf.film_id END), 0) as watchedCount,
+            COALESCE(COUNT(DISTINCT CASE WHEN uf.status = 2 THEN uf.film_id END), 0) as watchingCount,
+            COALESCE(COUNT(DISTINCT CASE WHEN uf.status = 1 THEN uf.film_id END), 0) as wantCount,
+            COALESCE(COUNT(DISTINCT tc.id), 0) as reviewCount,
+            COALESCE(ROUND(AVG(CASE WHEN tc.rating > 0 THEN tc.rating END), 1), 0) as averageRating
+        FROM user_film uf
+                 LEFT JOIN t_comment tc ON tc.target_type = 2
+            AND tc.target_id = uf.film_id
+            AND tc.user_id = uf.user_id
+            AND tc.status = 1
+            AND DATE(tc.create_time) BETWEEN DATE(#{params.startDate}) AND DATE(#{params.endDate})
+        WHERE uf.user_id = #{params.userId}
+          AND uf.is_deleted = 0
+          AND DATE(uf.create_time) BETWEEN DATE(#{params.startDate}) AND DATE(#{params.endDate})
+    </select>
+
+    <!-- 音乐月度统计 - 添加stat_type字段作为Map的key -->
+    <select id="getMusicStatsByMonth" resultType="java.util.Map">
+        SELECT
+            'music_stats' as stat_type,
+            COALESCE(COUNT(DISTINCT CASE WHEN um.status = 3 THEN um.music_id END), 0) as listenedCount,
+            COALESCE(COUNT(DISTINCT CASE WHEN um.status = 2 THEN um.music_id END), 0) as listeningCount,
+            COALESCE(COUNT(DISTINCT CASE WHEN um.status = 1 THEN um.music_id END), 0) as wantCount,
+            COALESCE(COUNT(DISTINCT tc.id), 0) as reviewCount,
+            COALESCE(ROUND(AVG(CASE WHEN tc.rating > 0 THEN tc.rating END), 1), 0) as averageRating
+        FROM user_music um
+                 LEFT JOIN t_comment tc ON tc.target_type = 3
+            AND tc.target_id = um.music_id
+            AND tc.user_id = um.user_id
+            AND tc.status = 1
+            AND DATE(tc.create_time) BETWEEN DATE(#{params.startDate}) AND DATE(#{params.endDate})
+        WHERE um.user_id = #{params.userId}
+          AND um.is_deleted = 0
+          AND DATE(um.create_time) BETWEEN DATE(#{params.startDate}) AND DATE(#{params.endDate})
+    </select>
+
+    <!-- 获取最爱项目 - 添加type字段作为Map的key -->
+    <select id="getFavoriteItems" resultType="java.util.Map">
+        <choose>
+            <when test="params.type == 'book'">
+                SELECT
+                #{params.type} as type,
+                b.id,
+                b.book_name as name,
+                b.cover_url as cover,
+                COUNT(*) as count
+                FROM user_book ub
+                JOIN book b ON ub.book_id = b.id
+                WHERE ub.user_id = #{params.userId}
+                AND ub.status = 3
+                AND ub.is_deleted = 0
+                AND DATE(ub.create_time) BETWEEN DATE(#{params.startDate}) AND DATE(#{params.endDate})
+                GROUP BY b.id, b.book_name, b.cover_url
+                ORDER BY count DESC
+                LIMIT 5
+            </when>
+            <when test="params.type == 'author'">
+                SELECT
+                #{params.type} as type,
+                b.author as name,
+                COUNT(*) as count
+                FROM user_book ub
+                JOIN book b ON ub.book_id = b.id
+                WHERE ub.user_id = #{params.userId}
+                AND ub.status = 3
+                AND ub.is_deleted = 0
+                AND DATE(ub.create_time) BETWEEN DATE(#{params.startDate}) AND DATE(#{params.endDate})
+                GROUP BY b.author
+                ORDER BY count DESC
+                LIMIT 5
+            </when>
+            <when test="params.type == 'film'">
+                SELECT
+                #{params.type} as type,
+                f.id,
+                f.film_name as name,
+                f.cover_url as cover,
+                COUNT(*) as count
+                FROM user_film uf
+                JOIN film f ON uf.film_id = f.id
+                WHERE uf.user_id = #{params.userId}
+                AND uf.status = 3
+                AND uf.is_deleted = 0
+                AND DATE(uf.create_time) BETWEEN DATE(#{params.startDate}) AND DATE(#{params.endDate})
+                GROUP BY f.id, f.film_name, f.cover_url
+                ORDER BY count DESC
+                LIMIT 5
+            </when>
+            <when test="params.type == 'director'">
+                SELECT
+                #{params.type} as type,
+                f.director as name,
+                COUNT(*) as count
+                FROM user_film uf
+                JOIN film f ON uf.film_id = f.id
+                WHERE uf.user_id = #{params.userId}
+                AND uf.status = 3
+                AND uf.is_deleted = 0
+                AND DATE(uf.create_time) BETWEEN DATE(#{params.startDate}) AND DATE(#{params.endDate})
+                GROUP BY f.director
+                ORDER BY count DESC
+                LIMIT 5
+            </when>
+            <when test="params.type == 'actor'">
+                SELECT
+                #{params.type} as type,
+                SUBSTRING_INDEX(SUBSTRING_INDEX(f.actors, '/', n.n), '/', -1) as name,
+                COUNT(*) as count
+                FROM user_film uf
+                JOIN film f ON uf.film_id = f.id
+                JOIN (SELECT 1 n UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5) n
+                ON CHAR_LENGTH(f.actors) - CHAR_LENGTH(REPLACE(f.actors, '/', '')) >= n.n - 1
+                WHERE uf.user_id = #{params.userId}
+                AND uf.status = 3
+                AND uf.is_deleted = 0
+                AND DATE(uf.create_time) BETWEEN DATE(#{params.startDate}) AND DATE(#{params.endDate})
+                GROUP BY name
+                ORDER BY count DESC
+                LIMIT 5
+            </when>
+            <when test="params.type == 'music'">
+                SELECT
+                #{params.type} as type,
+                m.id,
+                m.music_name as name,
+                m.cover_url as cover,
+                COUNT(*) as count
+                FROM user_music um
+                JOIN music m ON um.music_id = m.id
+                WHERE um.user_id = #{params.userId}
+                AND um.status = 3
+                AND um.is_deleted = 0
+                AND DATE(um.create_time) BETWEEN DATE(#{params.startDate}) AND DATE(#{params.endDate})
+                GROUP BY m.id, m.music_name, m.cover_url
+                ORDER BY count DESC
+                LIMIT 5
+            </when>
+            <when test="params.type == 'singer'">
+                SELECT
+                #{params.type} as type,
+                m.singer as name,
+                COUNT(*) as count
+                FROM user_music um
+                JOIN music m ON um.music_id = m.id
+                WHERE um.user_id = #{params.userId}
+                AND um.status = 3
+                AND um.is_deleted = 0
+                AND DATE(um.create_time) BETWEEN DATE(#{params.startDate}) AND DATE(#{params.endDate})
+                GROUP BY m.singer
+                ORDER BY count DESC
+                LIMIT 5
+            </when>
+            <when test="params.type == 'album'">
+                SELECT
+                #{params.type} as type,
+                m.album as name,
+                COUNT(*) as count
+                FROM user_music um
+                JOIN music m ON um.music_id = m.id
+                WHERE um.user_id = #{params.userId}
+                AND um.status = 3
+                AND um.is_deleted = 0
+                AND DATE(um.create_time) BETWEEN DATE(#{params.startDate}) AND DATE(#{params.endDate})
+                GROUP BY m.album
+                ORDER BY count DESC
+                LIMIT 5
+            </when>
+            <when test="params.type == 'category'">
+                SELECT
+                #{params.type} as type,
+                t.category as name,
+                COUNT(*) as count
+                FROM (
+                SELECT b.category FROM user_book ub
+                JOIN book b ON ub.book_id = b.id
+                WHERE ub.user_id = #{params.userId}
+                AND ub.status = 3
+                AND ub.is_deleted = 0
+                AND DATE(ub.create_time) BETWEEN DATE(#{params.startDate}) AND DATE(#{params.endDate})
+                UNION ALL
+                SELECT f.category FROM user_film uf
+                JOIN film f ON uf.film_id = f.id
+                WHERE uf.user_id = #{params.userId}
+                AND uf.status = 3
+                AND uf.is_deleted = 0
+                AND DATE(uf.create_time) BETWEEN DATE(#{params.startDate}) AND DATE(#{params.endDate})
+                UNION ALL
+                SELECT m.category FROM user_music um
+                JOIN music m ON um.music_id = m.id
+                WHERE um.user_id = #{params.userId}
+                AND um.status = 3
+                AND um.is_deleted = 0
+                AND DATE(um.create_time) BETWEEN DATE(#{params.startDate}) AND DATE(#{params.endDate})
+                ) t
+                WHERE t.category IS NOT NULL AND t.category != ''
+                GROUP BY t.category
+                ORDER BY count DESC
+                LIMIT 5
+            </when>
+        </choose>
+    </select>
+
+    <!-- 获取活跃天数 - 返回单个数值，不需要key字段 -->
+    <select id="getActiveDays" resultType="java.lang.Integer">
+        SELECT COUNT(DISTINCT DATE(create_time))
+        FROM (
+                 SELECT create_time FROM user_book
+                 WHERE user_id = #{params.userId}
+                   AND is_deleted = 0
+                   AND DATE(create_time) BETWEEN DATE(#{params.startDate}) AND DATE(#{params.endDate})
+                 UNION
+                 SELECT create_time FROM user_film
+                 WHERE user_id = #{params.userId}
+                   AND is_deleted = 0
+                   AND DATE(create_time) BETWEEN DATE(#{params.startDate}) AND DATE(#{params.endDate})
+                 UNION
+                 SELECT create_time FROM user_music
+                 WHERE user_id = #{params.userId}
+                   AND is_deleted = 0
+                   AND DATE(create_time) BETWEEN DATE(#{params.startDate}) AND DATE(#{params.endDate})
+             ) t
+    </select>
+
+    <!-- 获取每日分布 - day字段作为key -->
+    <select id="getDailyDistribution" resultType="java.util.Map">
+        SELECT
+            DAY(create_time) as day,
+            COUNT(*) as count
+        FROM (
+                 SELECT create_time FROM user_book
+                 WHERE user_id = #{params.userId}
+                   AND is_deleted = 0
+                   AND DATE(create_time) BETWEEN DATE(#{params.startDate}) AND DATE(#{params.endDate})
+                 UNION ALL
+                 SELECT create_time FROM user_film
+                 WHERE user_id = #{params.userId}
+                   AND is_deleted = 0
+                   AND DATE(create_time) BETWEEN DATE(#{params.startDate}) AND DATE(#{params.endDate})
+                 UNION ALL
+                 SELECT create_time FROM user_music
+                 WHERE user_id = #{params.userId}
+                   AND is_deleted = 0
+                   AND DATE(create_time) BETWEEN DATE(#{params.startDate}) AND DATE(#{params.endDate})
+             ) t
+        GROUP BY DAY(create_time)
+        ORDER BY day
+    </select>
+
+    <!-- 获取月度分布 - month字段作为key -->
+    <select id="getMonthlyDistribution" resultType="java.util.Map">
+        SELECT
+        month,
+        COUNT(*) as count
+        FROM monthly_report
+        WHERE user_id = #{userId} AND is_deleted = 0
+        <if test="year != null">
+            AND year = #{year}
+        </if>
+        GROUP BY month
+        ORDER BY month
+    </select>
+
+    <!-- 获取总览统计 - 添加stat_type字段作为Map的key -->
+    <select id="getOverviewStats" resultType="java.util.Map">
+        SELECT
+        'overview_stats' as stat_type,
+        COUNT(DISTINCT id) as reportCount,
+        COALESCE(SUM(JSON_EXTRACT(overview, '$.totalWorks')), 0) as totalWorks,
+        COALESCE(SUM(JSON_EXTRACT(overview, '$.totalReviews')), 0) as totalReviews,
+        COALESCE(AVG(JSON_EXTRACT(overview, '$.totalRating')), 0) as avgRating,
+        COALESCE(SUM(JSON_EXTRACT(overview, '$.activeDays')), 0) as totalActiveDays
+        FROM monthly_report
+        WHERE user_id = #{userId} AND is_deleted = 0
+        <if test="year != null">
+            AND year = #{year}
+        </if>
+    </select>
+
+    <!-- 获取图书年度统计 - 添加stat_type字段作为Map的key -->
+    <select id="getBookStats" resultType="java.util.Map">
+        SELECT
+        'book_annual' as stat_type,
+        COUNT(DISTINCT ub.book_id) as totalRead,
+        COUNT(DISTINCT tc.id) as totalReviews,
+        COALESCE(AVG(tc.rating), 0) as avgRating
+        FROM user_book ub
+        LEFT JOIN t_comment tc ON tc.target_type = 1
+        AND tc.target_id = ub.book_id
+        AND tc.user_id = ub.user_id
+        AND tc.status = 1
+        WHERE ub.user_id = #{userId}
+        AND ub.status = 3
+        AND ub.is_deleted = 0
+        <if test="year != null">
+            AND YEAR(ub.create_time) = #{year}
+        </if>
+    </select>
+
+    <!-- 获取电影年度统计 - 添加stat_type字段作为Map的key -->
+    <select id="getFilmStats" resultType="java.util.Map">
+        SELECT
+        'film_annual' as stat_type,
+        COUNT(DISTINCT uf.film_id) as totalWatched,
+        COUNT(DISTINCT tc.id) as totalReviews,
+        COALESCE(AVG(tc.rating), 0) as avgRating
+        FROM user_film uf
+        LEFT JOIN t_comment tc ON tc.target_type = 2
+        AND tc.target_id = uf.film_id
+        AND tc.user_id = uf.user_id
+        AND tc.status = 1
+        WHERE uf.user_id = #{userId}
+        AND uf.status = 3
+        AND uf.is_deleted = 0
+        <if test="year != null">
+            AND YEAR(uf.create_time) = #{year}
+        </if>
+    </select>
+
+    <!-- 获取音乐年度统计 - 添加stat_type字段作为Map的key -->
+    <select id="getMusicStats" resultType="java.util.Map">
+        SELECT
+        'music_annual' as stat_type,
+        COUNT(DISTINCT um.music_id) as totalListened,
+        COUNT(DISTINCT tc.id) as totalReviews,
+        COALESCE(AVG(tc.rating), 0) as avgRating
+        FROM user_music um
+        LEFT JOIN t_comment tc ON tc.target_type = 3
+        AND tc.target_id = um.music_id
+        AND tc.user_id = um.user_id
+        AND tc.status = 1
+        WHERE um.user_id = #{userId}
+        AND um.status = 3
+        AND um.is_deleted = 0
+        <if test="year != null">
+            AND YEAR(um.create_time) = #{year}
+        </if>
+    </select>
+
+    <!-- ========== 调试用查询 ========== -->
+
+    <select id="checkUserBookCount" resultType="java.lang.Integer">
+        SELECT COUNT(*) FROM user_book
+        WHERE user_id = #{userId} AND is_deleted = 0
+    </select>
+
+    <select id="checkUserFilmCount" resultType="java.lang.Integer">
+        SELECT COUNT(*) FROM user_film
+        WHERE user_id = #{userId} AND is_deleted = 0
+    </select>
+
+    <select id="checkUserMusicCount" resultType="java.lang.Integer">
+        SELECT COUNT(*) FROM user_music
+        WHERE user_id = #{userId} AND is_deleted = 0
+    </select>
+
+    <select id="checkUserMonthBookCount" resultType="java.lang.Integer">
+        SELECT COUNT(*) FROM user_book
+        WHERE user_id = #{params.userId}
+          AND is_deleted = 0
+          AND DATE(create_time) BETWEEN DATE(#{params.startDate}) AND DATE(#{params.endDate})
+    </select>
+
+    <select id="getReportListAdmin" resultMap="ReportResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM monthly_report
+        WHERE is_deleted = 0
+        ORDER BY create_time DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="getReportTotalAdmin" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM monthly_report
+        WHERE is_deleted = 0
+    </select>
+</mapper>

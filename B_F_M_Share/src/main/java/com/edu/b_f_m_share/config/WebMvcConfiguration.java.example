@@ -1,0 +1,115 @@
+package com.edu.b_f_m_share.config;
+
+import com.edu.b_f_m_share.interceptor.AdminInterceptor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
+import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurationSupport;
+import springfox.documentation.builders.ApiInfoBuilder;
+import springfox.documentation.builders.PathSelectors;
+import springfox.documentation.builders.RequestHandlerSelectors;
+import springfox.documentation.service.ApiInfo;
+import springfox.documentation.spi.DocumentationType;
+import springfox.documentation.spring.web.plugins.Docket;
+
+@Configuration
+@Slf4j
+public class WebMvcConfiguration extends WebMvcConfigurationSupport {
+
+    @Autowired
+    private AdminInterceptor adminInterceptor;
+
+    /**
+     * 注册拦截器
+     */
+    @Override
+    protected void addInterceptors(InterceptorRegistry registry) {
+        log.info("注册管理员权限拦截器...");
+        registry.addInterceptor(adminInterceptor)
+                .addPathPatterns("/admin/**")
+                .excludePathPatterns("/admin/login");
+    }
+
+    /**
+     * 用户端接口文档
+     */
+    @Bean
+    public Docket docket1() {
+        log.info("准备生成用户端接口文档....");
+
+        return new Docket(DocumentationType.SWAGGER_2)
+                .groupName("用户端接口")
+                .apiInfo(apiInfo())
+                .select()
+                // ✅ 修复：使用点号(.)而不是斜杠(/)
+                .apis(RequestHandlerSelectors.basePackage("com.edu.b_f_m_share.controller.user"))
+                .paths(PathSelectors.any())
+                .build();
+    }
+
+    /**
+     * 管理端接口文档
+     */
+    @Bean
+    public Docket docket2() {
+        log.info("准备生成管理端接口文档....");
+
+        return new Docket(DocumentationType.SWAGGER_2)
+                .groupName("管理端接口")
+                .apiInfo(apiInfo())
+                .select()
+                // ✅ 修复：使用点号(.)而不是斜杠(/)
+                .apis(RequestHandlerSelectors.basePackage("com.edu.b_f_m_share.controller.admin"))
+                .paths(PathSelectors.any())
+                .build();
+    }
+
+    private ApiInfo apiInfo() {
+        return new ApiInfoBuilder()
+                .title("书影音项目接口文档")
+                .version("1.0")
+                .description("书影音项目接口文档")
+                .build();
+    }
+
+    @Value("${my.file.upload-path:D:/your/path/uploads/}")
+    private String uploadPath;
+
+    @Override
+    protected void addResourceHandlers(ResourceHandlerRegistry registry) {
+        log.info("开始设置静态资源映射...");
+        registry.addResourceHandler("/doc.html")
+                .addResourceLocations("classpath:/META-INF/resources/");
+        registry.addResourceHandler("/webjars/**")
+                .addResourceLocations("classpath:/META-INF/resources/webjars/");
+        
+        // 映射项目资源目录
+        String projectPath = "file:D:/your/project/path/B_F_M_Share/src/main/resources/static/images/";
+        log.info("映射项目图片目录: /images/** -> {}", projectPath);
+        
+        registry.addResourceHandler("/images/books/**")
+                .addResourceLocations(projectPath + "books/");
+        registry.addResourceHandler("/images/films/**")
+                .addResourceLocations(projectPath + "films/");
+        registry.addResourceHandler("/images/musics/**")
+                .addResourceLocations(projectPath + "musics/");
+        registry.addResourceHandler("/images/moments/**")
+                .addResourceLocations(projectPath + "moments/");
+        registry.addResourceHandler("/images/comments/**")
+                .addResourceLocations(projectPath + "comments/");
+        registry.addResourceHandler("/images/chat/**")
+                .addResourceLocations(projectPath + "chat/");
+        registry.addResourceHandler("/images/uploads/**")
+                .addResourceLocations(projectPath + "uploads/");
+        
+        // 兼容 /files/** 映射
+        String resourcePath = "file:" + uploadPath;
+        log.info("兼容映射: /files/** -> {}", resourcePath);
+        registry.addResourceHandler("/files/**")
+                .addResourceLocations(resourcePath);
+    }
+}

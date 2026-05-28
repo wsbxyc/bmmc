@@ -1,0 +1,419 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.edu.b_f_m_share.mapper.SearchMapper">
+
+    <!-- ========== 搜索建议 ========== -->
+
+    <select id="selectMomentSuggestions" resultType="string">
+        SELECT content
+        FROM t_moment
+        WHERE is_deleted = 0
+          AND visibility = 0
+          AND content LIKE CONCAT('%', #{keyword}, '%')
+        ORDER BY publish_time DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectUserSuggestions" resultType="string">
+        SELECT username
+        FROM user
+        WHERE is_deleted = 0
+          AND status = 0
+          AND username LIKE CONCAT('%', #{keyword}, '%')
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectBookSuggestions" resultType="string">
+        SELECT book_name
+        FROM book
+        WHERE is_deleted = 0
+          AND book_name LIKE CONCAT('%', #{keyword}, '%')
+        ORDER BY average_score DESC, comment_count DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectMovieSuggestions" resultType="string">
+        SELECT film_name
+        FROM film
+        WHERE is_deleted = 0
+          AND film_name LIKE CONCAT('%', #{keyword}, '%')
+        ORDER BY average_score DESC, release_date DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectMusicSuggestions" resultType="string">
+        SELECT music_name
+        FROM music
+        WHERE is_deleted = 0
+          AND music_name LIKE CONCAT('%', #{keyword}, '%')
+        ORDER BY comment_count DESC, average_score DESC
+        LIMIT #{limit}
+    </select>
+
+
+    <!-- ========== 动态搜索 ========== -->
+
+    <resultMap id="MomentSimpleResultMap" type="com.edu.b_f_m_share.vo.MomentSimpleVO">
+        <id property="id" column="id"/>
+        <result property="userId" column="user_id"/>
+        <result property="username" column="username"/>
+        <result property="userAvatar" column="avatar"/>
+        <result property="content" column="content"/>
+        <result property="images" column="images"/>
+        <result property="likeCount" column="like_count"/>
+        <result property="collectCount" column="collect_count"/>
+        <result property="commentCount" column="comment_count"/>
+        <result property="visibility" column="visibility"/>
+        <result property="publishTime" column="publish_time"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
+
+    <!-- 动态搜索 -->
+    <select id="searchMoments" resultMap="MomentSimpleResultMap">
+        SELECT
+        m.id,
+        m.user_id,
+        u.username,
+        u.avatar,
+        m.content,
+        m.images,
+        m.like_count,
+        m.collect_count,
+        m.comment_count,
+        m.visibility,
+        m.publish_time,
+        m.update_time
+        FROM t_moment m
+        LEFT JOIN user u ON m.user_id = u.id
+        <where>
+            m.is_deleted = 0
+            AND m.visibility = 0
+            AND u.is_deleted = 0
+            <if test="keyword != null and keyword != ''">
+                AND m.content LIKE CONCAT('%', #{keyword}, '%')
+            </if>
+        </where>
+        ORDER BY m.publish_time DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <!-- 统计动态搜索结果数量 -->
+    <select id="countSearchMoments" resultType="long">
+        SELECT COUNT(*)
+        FROM t_moment m
+        LEFT JOIN user u ON m.user_id = u.id
+        <where>
+            m.is_deleted = 0
+            AND m.visibility = 0
+            AND u.is_deleted = 0
+            <if test="keyword != null and keyword != ''">
+                AND m.content LIKE CONCAT('%', #{keyword}, '%')
+            </if>
+        </where>
+    </select>
+
+
+    <!-- ========== 用户搜索（通用） ========== -->
+
+    <resultMap id="UserSimpleResultMap" type="com.edu.b_f_m_share.vo.UserSimpleVO">
+        <id property="id" column="id"/>
+        <result property="username" column="username"/>
+        <result property="avatar" column="avatar"/>
+        <result property="bio" column="intro"/>
+        <result property="fansCount" column="fans_count"/>
+        <result property="isFollowed" column="is_followed"/>
+    </resultMap>
+
+    <select id="searchUsers" resultMap="UserSimpleResultMap">
+        SELECT
+        u.id,
+        u.username,
+        u.avatar,
+        u.intro,
+        u.fans_count,
+        CASE WHEN f.id IS NOT NULL THEN 1 ELSE 0 END as is_followed
+        FROM user u
+        LEFT JOIN follow f ON u.id = f.following_id AND f.user_id = #{userId} AND f.is_deleted = 0
+        <where>
+            u.is_deleted = 0
+            AND u.status = 0
+            AND u.id != #{userId}
+            <if test="keyword != null and keyword != ''">
+                AND (u.username LIKE CONCAT('%', #{keyword}, '%')
+                OR u.intro LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+        </where>
+        ORDER BY
+        CASE
+        WHEN u.username = #{keyword} THEN 1
+        WHEN u.username LIKE CONCAT(#{keyword}, '%') THEN 2
+        WHEN u.username LIKE CONCAT('%', #{keyword}, '%') THEN 3
+        ELSE 4
+        END,
+        u.fans_count DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="countSearchUsers" resultType="long">
+        SELECT COUNT(*)
+        FROM user
+        <where>
+            is_deleted = 0
+            AND status = 0
+            <if test="keyword != null and keyword != ''">
+                AND (username LIKE CONCAT('%', #{keyword}, '%')
+                OR intro LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+        </where>
+    </select>
+
+
+    <!-- ========== 专门用于好友搜索的用户查询 ========== -->
+
+    <resultMap id="UserSimpleForFriendResultMap" type="com.edu.b_f_m_share.vo.UserSimpleVO" extends="UserSimpleResultMap">
+        <result property="isFriend" column="is_friend"/>
+        <result property="hasPendingRequest" column="has_pending_request"/>
+    </resultMap>
+
+    <select id="searchUsersForFriend" resultMap="UserSimpleForFriendResultMap">
+        SELECT
+        u.id,
+        u.username,
+        u.avatar,
+        u.intro,
+        u.fans_count,
+        CASE WHEN f.id IS NOT NULL THEN 1 ELSE 0 END as is_followed,
+        CASE WHEN EXISTS (
+            SELECT 1 FROM friendship fs
+            WHERE fs.is_deleted = 0 AND fs.status = 1
+              AND (
+                (fs.user_id = #{userId} AND fs.friend_id = u.id)
+                OR (fs.user_id = u.id AND fs.friend_id = #{userId})
+              )
+        ) THEN 1 ELSE 0 END as is_friend,
+        CASE WHEN EXISTS (
+            SELECT 1 FROM friend_request fr
+            WHERE fr.is_deleted = 0 AND fr.status = 0
+              AND fr.from_user_id = #{userId}
+              AND fr.to_user_id = u.id
+        ) THEN 1 ELSE 0 END as has_pending_request
+        FROM user u
+        LEFT JOIN follow f ON u.id = f.following_id AND f.user_id = #{userId} AND f.is_deleted = 0
+        <where>
+            u.is_deleted = 0
+            AND u.id != #{userId}
+            <if test="keyword != null and keyword != ''">
+                AND (
+                u.username LIKE CONCAT('%', #{keyword}, '%')
+                OR u.intro LIKE CONCAT('%', #{keyword}, '%')
+                OR u.id = #{keyword}
+                )
+            </if>
+        </where>
+        ORDER BY
+        CASE
+        WHEN u.id = #{keyword} THEN 0
+        WHEN u.username = #{keyword} THEN 1
+        WHEN u.username LIKE CONCAT(#{keyword}, '%') THEN 2
+        WHEN u.username LIKE CONCAT('%', #{keyword}, '%') THEN 3
+        ELSE 4
+        END,
+        u.fans_count DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="countSearchUsersForFriend" resultType="long">
+        SELECT COUNT(*)
+        FROM user
+        <where>
+            is_deleted = 0
+            <if test="keyword != null and keyword != ''">
+                AND (
+                username LIKE CONCAT('%', #{keyword}, '%')
+                OR intro LIKE CONCAT('%', #{keyword}, '%')
+                OR id = #{keyword}
+                )
+            </if>
+        </where>
+    </select>
+
+
+    <!-- ========== 图书搜索 ========== -->
+
+    <resultMap id="BookSimpleResultMap" type="com.edu.b_f_m_share.vo.BookSimpleVO">
+        <id property="id" column="id"/>
+        <result property="bookName" column="book_name"/>
+        <result property="author" column="author"/>
+        <result property="coverUrl" column="cover_url"/>
+        <result property="averageScore" column="average_score"/>
+        <result property="category" column="category"/>
+        <result property="userStatus" column="user_status"/>
+    </resultMap>
+
+    <select id="searchBooks" resultMap="BookSimpleResultMap">
+        SELECT
+        b.id,
+        b.book_name,
+        b.author,
+        b.cover_url,
+        b.average_score,
+        b.category,
+        ub.status as user_status
+        FROM book b
+        LEFT JOIN user_book ub ON b.id = ub.book_id AND ub.user_id = #{userId} AND ub.is_deleted = 0
+        <where>
+            b.is_deleted = 0
+            <if test="keyword != null and keyword != ''">
+                AND (b.book_name LIKE CONCAT('%', #{keyword}, '%')
+                OR b.author LIKE CONCAT('%', #{keyword}, '%')
+                OR b.publisher LIKE CONCAT('%', #{keyword}, '%')
+                OR b.isbn LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+        </where>
+        ORDER BY
+        CASE
+        WHEN b.book_name = #{keyword} THEN 1
+        WHEN b.book_name LIKE CONCAT(#{keyword}, '%') THEN 2
+        WHEN b.book_name LIKE CONCAT('%', #{keyword}, '%') THEN 3
+        ELSE 4
+        END,
+        b.average_score DESC,
+        b.comment_count DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="countSearchBooks" resultType="long">
+        SELECT COUNT(*)
+        FROM book
+        <where>
+            is_deleted = 0
+            <if test="keyword != null and keyword != ''">
+                AND (book_name LIKE CONCAT('%', #{keyword}, '%')
+                OR author LIKE CONCAT('%', #{keyword}, '%')
+                OR publisher LIKE CONCAT('%', #{keyword}, '%')
+                OR isbn LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+        </where>
+    </select>
+
+
+    <!-- ========== 电影搜索 ========== -->
+
+    <resultMap id="FilmSimpleResultMap" type="com.edu.b_f_m_share.vo.FilmSimpleVO">
+        <id property="id" column="id"/>
+        <result property="filmName" column="film_name"/>
+        <result property="director" column="director"/>
+        <result property="coverUrl" column="cover_url"/>
+        <result property="averageScore" column="average_score"/>
+        <result property="category" column="category"/>
+        <result property="releaseStatus" column="release_status"/>
+        <result property="userStatus" column="user_status"/>
+    </resultMap>
+
+    <select id="searchMovies" resultMap="FilmSimpleResultMap">
+        SELECT
+        f.id,
+        f.film_name,
+        f.director,
+        f.cover_url,
+        f.average_score,
+        f.category,
+        f.release_status,
+        uf.status as user_status
+        FROM film f
+        LEFT JOIN user_film uf ON f.id = uf.film_id AND uf.user_id = #{userId} AND uf.is_deleted = 0
+        <where>
+            f.is_deleted = 0
+            <if test="keyword != null and keyword != ''">
+                AND (f.film_name LIKE CONCAT('%', #{keyword}, '%')
+                OR f.director LIKE CONCAT('%', #{keyword}, '%')
+                OR f.actors LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+        </where>
+        ORDER BY
+        CASE
+        WHEN f.film_name = #{keyword} THEN 1
+        WHEN f.film_name LIKE CONCAT(#{keyword}, '%') THEN 2
+        WHEN f.film_name LIKE CONCAT('%', #{keyword}, '%') THEN 3
+        ELSE 4
+        END,
+        f.average_score DESC,
+        f.release_date DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="countSearchMovies" resultType="long">
+        SELECT COUNT(*)
+        FROM film
+        <where>
+            is_deleted = 0
+            <if test="keyword != null and keyword != ''">
+                AND (film_name LIKE CONCAT('%', #{keyword}, '%')
+                OR director LIKE CONCAT('%', #{keyword}, '%')
+                OR actors LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+        </where>
+    </select>
+
+
+    <!-- ========== 音乐搜索 ========== -->
+
+    <resultMap id="MusicSimpleResultMap" type="com.edu.b_f_m_share.vo.MusicSimpleVO">
+        <id property="id" column="id"/>
+        <result property="musicName" column="music_name"/>
+        <result property="singer" column="singer"/>
+        <result property="coverUrl" column="cover_url"/>
+        <result property="averageScore" column="average_score"/>
+        <result property="genre" column="category"/>
+        <result property="userStatus" column="user_status"/>
+    </resultMap>
+
+    <select id="searchMusics" resultMap="MusicSimpleResultMap">
+        SELECT
+        m.id,
+        m.music_name,
+        m.singer,
+        m.cover_url,
+        m.average_score,
+        m.category as genre,
+        um.status as user_status
+        FROM music m
+        LEFT JOIN user_music um ON m.id = um.music_id AND um.user_id = #{userId} AND um.is_deleted = 0
+        <where>
+            m.is_deleted = 0
+            <if test="keyword != null and keyword != ''">
+                AND (m.music_name LIKE CONCAT('%', #{keyword}, '%')
+                OR m.singer LIKE CONCAT('%', #{keyword}, '%')
+                OR m.album LIKE CONCAT('%', #{keyword}, '%')
+                OR m.category LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+        </where>
+        ORDER BY
+        CASE
+        WHEN m.music_name = #{keyword} THEN 1
+        WHEN m.music_name LIKE CONCAT(#{keyword}, '%') THEN 2
+        WHEN m.music_name LIKE CONCAT('%', #{keyword}, '%') THEN 3
+        ELSE 4
+        END,
+        m.comment_count DESC,
+        m.average_score DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="countSearchMusics" resultType="long">
+        SELECT COUNT(*)
+        FROM music
+        <where>
+            is_deleted = 0
+            <if test="keyword != null and keyword != ''">
+                AND (music_name LIKE CONCAT('%', #{keyword}, '%')
+                OR singer LIKE CONCAT('%', #{keyword}, '%')
+                OR album LIKE CONCAT('%', #{keyword}, '%')
+                OR category LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+        </where>
+    </select>
+
+</mapper>

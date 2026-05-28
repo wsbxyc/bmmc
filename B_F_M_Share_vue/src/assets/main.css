@@ -1,0 +1,199 @@
+@import './base.css';
+
+:root {
+  --el-color-primary: #4F7BFF;
+  --el-color-success: #15B79E;
+  --el-color-warning: #FF9D42;
+  --el-color-danger: #F04438;
+  --el-color-info: #667085;
+  --el-border-color: #E5EAF2;
+  --el-border-color-light: #EEF2F7;
+  --el-text-color-primary: #1F2937;
+  --el-text-color-regular: #6B7280;
+  --el-bg-color: #FFFFFF;
+  --el-fill-color-blank: #FFFFFF;
+}
+
+#app {
+  min-height: 100vh;
+  margin: 0;
+  font-weight: 400;
+}
+
+a {
+  text-decoration: none;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid rgba(79, 123, 255, 0.35);
+  outline-offset: 2px;
+}
+
+.el-card {
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  background: var(--bg-card);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.el-card:hover {
+  box-shadow: var(--shadow-md);
+}
+
+.el-button--primary {
+  --el-button-bg-color: var(--color-primary);
+  --el-button-border-color: var(--color-primary);
+  --el-button-hover-bg-color: var(--color-primary-hover);
+  --el-button-hover-border-color: var(--color-primary-hover);
+  --el-button-active-bg-color: var(--color-primary-hover);
+  --el-button-active-border-color: var(--color-primary-hover);
+}
+
+.el-input__wrapper,
+.el-select__wrapper,
+.el-textarea__inner {
+  border-radius: 10px;
+}
+
+.el-input__wrapper {
+  box-shadow: 0 0 0 1px rgba(79, 123, 255, 0.08) inset;
+}
+
+.el-input__wrapper.is-focus,
+.el-select__wrapper.is-focused {
+  box-shadow: 0 0 0 1px rgba(79, 123, 255, 0.45) inset !important;
+}
+
+.el-table {
+  --el-table-header-bg-color: #f5f7ff;
+  --el-table-row-hover-bg-color: #f8faff;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.el-table th.el-table__cell {
+  color: #455064;
+  font-weight: 600;
+}
+
+.el-pagination {
+  margin-top: 14px;
+}
+
+.el-tag {
+  border-radius: 999px;
+}
+
+.el-dialog {
+  border-radius: 14px;
+  box-shadow: 0 22px 48px rgba(31, 41, 55, 0.22);
+}
+
+.el-form-item__label {
+  color: var(--text-regular);
+}
+
+.el-menu-item.is-active {
+  color: var(--color-primary);
+}
+
+.app-header .el-menu-item {
+  border-radius: 10px;
+  margin: 0 4px;
+}
+
+.app-header .el-menu-item.is-active {
+  background: rgba(79, 123, 255, 0.12) !important;
+  color: #4F7BFF !important;
+  font-weight: 600;
+}
+
+.app-header .el-menu-item:hover {
+  background: rgba(79, 123, 255, 0.08) !important;
+}
+
+.el-radio-button__inner {
+  border-radius: 10px !important;
+}
+
+.el-radio-button__original-radio:checked + .el-radio-button__inner {
+  background: #4F7BFF !important;
+  border-color: #4F7BFF !important;
+  box-shadow: -1px 0 0 0 #4F7BFF !important;
+}
+
+.el-breadcrumb__item:last-child .el-breadcrumb__inner {
+  color: var(--text-main);
+  font-weight: 600;
+}
+
+.book-list,
+.movie-list,
+.music-list,
+.moment-page,
+.detail-container,
+.user-profile,
+.chat-page,
+.search-page,
+.report-manage-container,
+.audit-manage-container,
+.user-manage-container,
+.dashboard-container,
+.auth-wrapper,
+.my-interactions,
+.report-dashboard {
+  border-radius: var(--radius-lg);
+}
+
+.book-list .card-header h2,
+.movie-list .card-header h2,
+.music-list .card-header h2 {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text-main);
+  letter-spacing: 0.2px;
+}
+
+.book-list .card-header,
+.movie-list .card-header,
+.music-list .card-header {
+  gap: var(--space-4);
+}
+
+.book-list .header-actions,
+.movie-list .header-actions,
+.music-list .header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.detail-container .title {
+  color: var(--text-main);
+  font-weight: 700;
+  letter-spacing: 0.2px;
+}
+
+.detail-container .label {
+  color: var(--text-secondary);
+}
+
+.moment-page .moment-item,
+.user-profile .moment-item {
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+  background: #fff;
+}
+
+.auth-wrapper .el-card {
+  background: linear-gradient(180deg, #ffffff 0%, #fbfdff 100%);
+}
+
+.page-shell {
+  background: #fff;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}

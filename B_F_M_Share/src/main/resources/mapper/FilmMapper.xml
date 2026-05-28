@@ -1,0 +1,352 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.edu.b_f_m_share.mapper.FilmMapper">
+
+    <!-- 结果映射 -->
+    <resultMap id="FilmResultMap" type="com.edu.b_f_m_share.entity.Film">
+        <id property="id" column="id"/>
+        <result property="filmName" column="film_name"/>
+        <result property="director" column="director"/>
+        <result property="actors" column="actors"/>
+        <result property="releaseDate" column="release_date"/>
+        <result property="coverUrl" column="cover_url"/>
+        <result property="intro" column="intro"/>
+        <result property="averageScore" column="average_score"/>
+        <result property="category" column="category"/>
+        <result property="duration" column="duration"/>
+        <result property="releaseStatus" column="release_status"/>
+        <result property="rankType" column="rank_type"/>
+        <result property="commentCount" column="comment_count"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+        <result property="isDeleted" column="is_deleted"/>
+    </resultMap>
+
+    <!-- 通用查询列 -->
+    <sql id="Base_Column_List">
+        id, film_name, director, actors, release_date, cover_url, intro,
+        average_score, category, duration, release_status, rank_type, comment_count,
+        create_time, update_time, is_deleted
+    </sql>
+
+    <!-- ========== 基础CRUD ========== -->
+
+    <select id="getById" resultMap="FilmResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM film
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+
+    <select id="getAllFilm" resultMap="FilmResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM film
+        WHERE is_deleted = 0
+        ORDER BY create_time DESC
+    </select>
+
+    <insert id="insert" parameterType="com.edu.b_f_m_share.entity.Film" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO film (
+            film_name, director, actors, release_date, cover_url, intro,
+            average_score, category, duration, release_status, rank_type, comment_count
+        ) VALUES (
+                     #{filmName}, #{director}, #{actors}, #{releaseDate}, #{coverUrl}, #{intro},
+                     #{averageScore}, #{category}, #{duration}, #{releaseStatus}, #{rankType}, #{commentCount}
+                 )
+    </insert>
+
+    <update id="update" parameterType="com.edu.b_f_m_share.entity.Film">
+        UPDATE film
+        <set>
+            <if test="filmName != null">film_name = #{filmName},</if>
+            <if test="director != null">director = #{director},</if>
+            <if test="actors != null">actors = #{actors},</if>
+            <if test="releaseDate != null">release_date = #{releaseDate},</if>
+            <if test="coverUrl != null">cover_url = #{coverUrl},</if>
+            <if test="intro != null">intro = #{intro},</if>
+            <if test="category != null">category = #{category},</if>
+            <if test="duration != null">duration = #{duration},</if>
+            <if test="releaseStatus != null">release_status = #{releaseStatus},</if>
+            <if test="rankType != null">rank_type = #{rankType},</if>
+            update_time = NOW()
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <update id="delete">
+        UPDATE film
+        SET is_deleted = 1, update_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+
+    <!-- ========== 榜单查询 ========== -->
+
+    <select id="getFilmChart" resultMap="FilmResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM film
+        <where>
+            is_deleted = 0
+            <choose>
+                <when test="chartType == 'high'">
+                    AND rank_type = 1  <!-- 高分电影 -->
+                </when>
+                <when test="chartType == 'showing'">
+                    AND release_status = 1  <!-- 正在上映 -->
+                </when>
+                <when test="chartType == 'coming'">
+                    AND release_status = 2  <!-- 即将上映 -->
+                </when>
+            </choose>
+        </where>
+        ORDER BY
+        <choose>
+            <when test="chartType == 'high'">
+                average_score DESC, comment_count DESC
+            </when>
+            <when test="chartType == 'showing'">
+                release_date DESC, average_score DESC
+            </when>
+            <when test="chartType == 'coming'">
+                release_date ASC
+            </when>
+            <otherwise>
+                create_time DESC
+            </otherwise>
+        </choose>
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="getFilmChartTotal" resultType="java.lang.Long">
+        SELECT count(*)
+        FROM film
+        <where>
+            is_deleted = 0
+            <choose>
+                <when test="chartType == 'high'">
+                    AND rank_type = 1
+                </when>
+                <when test="chartType == 'showing'">
+                    AND release_status = 1
+                </when>
+                <when test="chartType == 'coming'">
+                    AND release_status = 2
+                </when>
+            </choose>
+        </where>
+    </select>
+
+    <!-- ========== 分类查询 ========== -->
+
+    <select id="getFilmsByCategory" resultMap="FilmResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM film
+        WHERE is_deleted = 0 AND category LIKE CONCAT('%', #{category}, '%')
+        ORDER BY average_score DESC, release_date DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="getFilmsCountByCategory" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM film
+        WHERE is_deleted = 0 AND category LIKE CONCAT('%', #{category}, '%')
+    </select>
+
+
+    <!-- ========== 搜索 ========== -->
+
+    <select id="searchFilm" resultMap="FilmResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM film
+        <where>
+            is_deleted = 0
+            <if test="keyword != null and keyword != ''">
+                AND (
+                film_name LIKE CONCAT('%', #{keyword}, '%')
+                OR director LIKE CONCAT('%', #{keyword}, '%')
+                OR actors LIKE CONCAT('%', #{keyword}, '%')
+                )
+            </if>
+        </where>
+        ORDER BY
+        CASE
+        WHEN film_name = #{keyword} THEN 1
+        WHEN film_name LIKE CONCAT(#{keyword}, '%') THEN 2
+        WHEN film_name LIKE CONCAT('%', #{keyword}, '%') THEN 3
+        ELSE 4
+        END,
+        average_score DESC,
+        release_date DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="searchFilmTotal" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM film
+        <where>
+            is_deleted = 0
+            <if test="keyword != null and keyword != ''">
+                AND (
+                film_name LIKE CONCAT('%', #{keyword}, '%')
+                OR director LIKE CONCAT('%', #{keyword}, '%')
+                OR actors LIKE CONCAT('%', #{keyword}, '%')
+                )
+            </if>
+        </where>
+    </select>
+
+
+    <!-- ========== 用户电影状态 ========== -->
+
+    <select id="getUserFilmStatus" resultType="java.lang.Integer">
+        SELECT status
+        FROM user_film
+        WHERE user_id = #{userId} AND film_id = #{filmId} AND is_deleted = 0
+    </select>
+
+    <insert id="insertUserFilm">
+        INSERT INTO user_film (user_id, film_id, status, create_time, update_time)
+        VALUES (#{userId}, #{filmId}, #{status}, NOW(), NOW())
+    </insert>
+
+    <update id="updateUserFilm">
+        UPDATE user_film
+        SET status = #{status}, update_time = NOW()
+        WHERE user_id = #{userId} AND film_id = #{filmId} AND is_deleted = 0
+    </update>
+
+    <update id="deleteUserFilm">
+        UPDATE user_film
+        SET is_deleted = 1, update_time = NOW()
+        WHERE user_id = #{userId} AND film_id = #{filmId} AND is_deleted = 0
+    </update>
+
+    <select id="getUserFilmListByStatus" resultMap="FilmResultMap">
+        SELECT
+            f.id, f.film_name, f.director, f.actors, f.release_date,
+            f.cover_url, f.intro, f.average_score, f.category,
+            f.duration, f.release_status, f.rank_type, f.comment_count, f.create_time
+        FROM film f
+                 INNER JOIN user_film uf ON f.id = uf.film_id
+        WHERE uf.user_id = #{userId}
+          <if test="status != null and status != 0">
+            AND uf.status = #{status}
+          </if>
+          AND uf.is_deleted = 0
+          AND f.is_deleted = 0
+        ORDER BY uf.update_time DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="getUserFilmCountByStatus" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM user_film
+        WHERE user_id = #{userId} 
+        <if test="status != null and status != 0">
+            AND status = #{status} 
+        </if>
+        AND is_deleted = 0
+    </select>
+
+
+    <!-- ========== 评论相关 ========== -->
+
+    <update id="incrementCommentCount">
+        UPDATE film
+        SET comment_count = IFNULL(comment_count, 0) + 1,
+            update_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <update id="decrementCommentCount">
+        UPDATE film
+        SET comment_count = GREATEST(IFNULL(comment_count, 1) - 1, 0),
+            update_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <select id="getCommentCount" resultType="java.lang.Integer">
+        SELECT COUNT(*)
+        FROM t_comment
+        WHERE target_type = 2 AND target_id = #{filmId} AND status = 1 AND audit_status = 1
+    </select>
+
+
+    <!-- ========== 评分相关 ========== -->
+
+    <update id="updateRating">
+        UPDATE film
+        SET average_score = #{rating},
+            update_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <select id="getAverageRating" resultType="java.lang.Double">
+        SELECT AVG(rating)
+        FROM t_comment
+        WHERE target_type = 2 AND target_id = #{filmId} AND rating IS NOT NULL AND status = 1 AND audit_status = 1
+    </select>
+
+    <select id="getRatingDistribution" resultType="java.util.Map">
+        SELECT
+            rating,
+            COUNT(*) as count
+        FROM t_comment
+        WHERE target_type = 2 AND target_id = #{filmId} AND rating IS NOT NULL AND status = 1 AND audit_status = 1
+        GROUP BY rating
+        ORDER BY rating
+    </select>
+
+
+    <!-- ========== 统计数据 ========== -->
+
+    <select id="getUserCountByStatus" resultType="java.lang.Integer">
+        SELECT COUNT(*)
+        FROM user_film
+        WHERE film_id = #{filmId} AND status = #{status} AND is_deleted = 0
+    </select>
+
+    <!-- 这个可以保留，但Service层已经不再直接使用它 -->
+    <select id="getFilmStats" resultType="java.util.Map">
+        SELECT
+            f.id as filmId,
+            f.film_name as filmName,
+            f.director,
+            f.actors,
+            f.cover_url as coverUrl,
+            f.release_date as releaseDate,
+            f.category,
+            f.duration,
+            f.release_status as releaseStatus,
+            IFNULL(f.average_score, 0) as averageScore,
+            IFNULL(f.comment_count, 0) as commentCount,
+            (SELECT COUNT(*) FROM user_film WHERE film_id = f.id AND status = 1 AND is_deleted = 0) as wantCount,
+            (SELECT COUNT(*) FROM user_film WHERE film_id = f.id AND status = 2 AND is_deleted = 0) as watchingCount,
+            (SELECT COUNT(*) FROM user_film WHERE film_id = f.id AND status = 3 AND is_deleted = 0) as watchedCount
+        FROM film f
+        WHERE f.id = #{filmId} AND f.is_deleted = 0
+    </select>
+
+    <select id="getFilmList" resultMap="FilmResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM film
+        WHERE is_deleted = 0
+        ORDER BY create_time DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="getFilmTotal" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM film
+        WHERE is_deleted = 0
+    </select>
+    <!-- 随机获取推荐电影 -->
+    <select id="getRecommendFilms" resultMap="FilmResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM film
+        WHERE is_deleted = 0
+        ORDER BY RAND()
+        LIMIT #{limit}
+    </select>
+</mapper>

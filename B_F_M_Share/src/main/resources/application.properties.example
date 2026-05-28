@@ -1,0 +1,57 @@
+# 服务端口
+server.port=8888
+
+# MySQL数据库配置
+spring.datasource.username=your_username
+spring.datasource.password=your_password
+spring.datasource.url=jdbc:mysql://localhost:3306/bfms?useUnicode=true&characterEncoding=utf8&useSSL=false
+
+# MyBatis配置
+mybatis.mapper-locations=classpath:mapper/*.xml
+mybatis.type-aliases-package=com.edu.b_f_m_share.entity
+mybatis.configuration.map-underscore-to-camel-case=true
+
+# Thymeleaf
+spring.thymeleaf.mode=LEGACYHTML5
+
+# 文件上传路径
+my.file.saveImage=/images/
+my.file.saveThumbnails=/images/thumbnails/
+my.file.save=D
+my.file.upload-path=./src/main/resources/static/images/uploads/
+
+# Redis配置
+spring.redis.host=127.0.0.1
+spring.redis.port=6379
+spring.redis.database=2
+# spring.redis.password=your_redis_password
+spring.redis.timeout=10000
+
+# Jedis连接池配置
+spring.redis.jedis.pool.max-active=8
+spring.redis.jedis.pool.max-wait=-1
+spring.redis.jedis.pool.max-idle=8
+spring.redis.jedis.pool.min-idle=0
+
+# 邮箱配置
+spring.mail.host=smtp.qq.com
+spring.mail.port=465
+spring.mail.username=your_email@qq.com
+spring.mail.password=your_email_authorization_code
+spring.mail.email-from=your_email@qq.com
+spring.mail.default-encoding: UTF-8
+spring.mail.properties.mail.smtp.auth=true
+spring.mail.properties.mail.smtp.ssl.enable=true
+spring.mail.properties.mail.smtp.starttls.enable=true
+spring.mail.properties.mail.smtp.starttls.required=true
+spring.mail.properties.mail.smtp.connectiontimeout=5000
+spring.mail.properties.mail.smtp.timeout=5000
+spring.mail.properties.mail.smtp.writetimeout=5000
+
+# 日志配置
+debug=true
+logging.level.org.mybatis=DEBUG
+logging.level.org.springframework=DEBUG
+
+# 排除Spring Security
+spring.autoconfigure.exclude=org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration,org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration,org.springframework.boot.autoconfigure.security.servlet.SecurityFilterAutoConfiguration

@@ -1,0 +1,365 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.edu.b_f_m_share.mapper.MusicMapper">
+
+    <!-- 结果映射 -->
+    <resultMap id="MusicResultMap" type="com.edu.b_f_m_share.entity.Music">
+        <id property="id" column="id"/>
+        <result property="musicName" column="music_name"/>
+        <result property="singer" column="singer"/>
+        <result property="album" column="album"/>
+        <result property="coverUrl" column="cover_url"/>
+        <result property="intro" column="intro"/>
+        <result property="averageScore" column="average_score"/>
+        <result property="category" column="category"/>
+        <result property="duration" column="duration"/>
+        <result property="rankType" column="rank_type"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+        <result property="isDeleted" column="is_deleted"/>
+        <!-- 注意：playCount 和 commentCount 字段已移除 -->
+    </resultMap>
+
+    <!-- 通用查询列 -->
+    <sql id="Base_Column_List">
+        id, music_name, singer, album, cover_url, intro,
+        average_score, category, duration, rank_type,
+        create_time, update_time, is_deleted
+    </sql>
+
+    <!-- ========== 基础CRUD ========== -->
+
+    <!-- 根据ID查询音乐 -->
+    <select id="getById" resultMap="MusicResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM music
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+
+    <!-- 查询所有音乐 -->
+    <select id="getAllMusic" resultMap="MusicResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM music
+        WHERE is_deleted = 0
+        ORDER BY create_time DESC
+    </select>
+
+    <!-- 插入音乐 -->
+    <insert id="insert" parameterType="com.edu.b_f_m_share.entity.Music" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO music (
+            music_name, singer, album, cover_url, intro,
+            average_score, category, duration, rank_type
+        ) VALUES (
+                     #{musicName}, #{singer}, #{album}, #{coverUrl}, #{intro},
+                     #{averageScore}, #{category}, #{duration}, #{rankType}
+                 )
+    </insert>
+
+    <!-- 更新音乐信息 -->
+    <update id="update" parameterType="com.edu.b_f_m_share.entity.Music">
+        UPDATE music
+        <set>
+            <if test="musicName != null">music_name = #{musicName},</if>
+            <if test="singer != null">singer = #{singer},</if>
+            <if test="album != null">album = #{album},</if>
+            <if test="coverUrl != null">cover_url = #{coverUrl},</if>
+            <if test="intro != null">intro = #{intro},</if>
+            <if test="category != null">category = #{category},</if>
+            <if test="duration != null">duration = #{duration},</if>
+            <if test="rankType != null">rank_type = #{rankType},</if>
+            update_time = NOW()
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <!-- 逻辑删除音乐 -->
+    <update id="delete">
+        UPDATE music
+        SET is_deleted = 1, update_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+
+    <!-- ========== 榜单查询 ========== -->
+
+    <!-- 获取音乐榜单列表 -->
+    <select id="getMusicChart" resultMap="MusicResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM music
+        <where>
+            is_deleted = 0
+            <choose>
+                <when test="chartType == 'hot'">
+                    AND rank_type = 1  <!-- 热歌榜 -->
+                </when>
+                <when test="chartType == 'soar'">
+                    AND rank_type = 2  <!-- 飙升榜 -->
+                </when>
+                <when test="chartType == 'new'">
+                    AND rank_type = 3  <!-- 新歌榜 -->
+                </when>
+            </choose>
+        </where>
+        ORDER BY
+        <choose>
+            <when test="chartType == 'hot'">
+                average_score DESC  <!-- 热歌榜按评分排序 -->
+            </when>
+            <when test="chartType == 'new'">
+                create_time DESC  <!-- 新歌榜按时间排序 -->
+            </when>
+            <otherwise>
+                average_score DESC  <!-- 其他按评分排序 -->
+            </otherwise>
+        </choose>
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <!-- 获取音乐榜单总数 -->
+    <select id="getMusicChartTotal" resultType="java.lang.Long">
+        SELECT count(*)
+        FROM music
+        <where>
+            is_deleted = 0
+            <choose>
+                <when test="chartType == 'hot'">
+                    AND rank_type = 1
+                </when>
+                <when test="chartType == 'soar'">
+                    AND rank_type = 2
+                </when>
+                <when test="chartType == 'new'">
+                    AND rank_type = 3
+                </when>
+            </choose>
+        </where>
+    </select>
+
+    <!-- 根据分类查询 -->
+    <select id="getMusicByCategory" resultMap="MusicResultMap">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM music
+        WHERE is_deleted = 0
+        AND category LIKE CONCAT('%', #{category}, '%')
+        ORDER BY create_time DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="getMusicCountByCategory" resultType="java.lang.Long">
+        SELECT count(*)
+        FROM music
+        WHERE is_deleted = 0
+        AND category LIKE CONCAT('%', #{category}, '%')
+    </select>
+
+
+    <!-- ========== 搜索 ========== -->
+
+    <!-- 搜索音乐 -->
+    <select id="searchMusic" resultMap="MusicResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM music
+        <where>
+            is_deleted = 0
+            <if test="keyword != null and keyword != ''">
+                AND (
+                music_name LIKE CONCAT('%', #{keyword}, '%')
+                OR singer LIKE CONCAT('%', #{keyword}, '%')
+                OR album LIKE CONCAT('%', #{keyword}, '%')
+                )
+            </if>
+        </where>
+        ORDER BY
+        CASE
+        WHEN music_name = #{keyword} THEN 1
+        WHEN music_name LIKE CONCAT(#{keyword}, '%') THEN 2
+        WHEN music_name LIKE CONCAT('%', #{keyword}, '%') THEN 3
+        ELSE 4
+        END,
+        average_score DESC,
+        create_time DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <!-- 搜索音乐总数 -->
+    <select id="searchMusicTotal" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM music
+        <where>
+            is_deleted = 0
+            <if test="keyword != null and keyword != ''">
+                AND (
+                music_name LIKE CONCAT('%', #{keyword}, '%')
+                OR singer LIKE CONCAT('%', #{keyword}, '%')
+                OR album LIKE CONCAT('%', #{keyword}, '%')
+                )
+            </if>
+        </where>
+    </select>
+
+
+    <!-- ========== 用户音乐状态 ========== -->
+
+    <!-- 查询用户对音乐的状态 -->
+    <select id="getUserMusicStatus" resultType="java.lang.Integer">
+        SELECT status
+        FROM user_music
+        WHERE user_id = #{userId} AND music_id = #{musicId} AND is_deleted = 0
+    </select>
+
+    <!-- 插入用户音乐关系 -->
+    <insert id="insertUserMusic">
+        INSERT INTO user_music (user_id, music_id, status, create_time, update_time)
+        VALUES (#{userId}, #{musicId}, #{status}, NOW(), NOW())
+    </insert>
+
+    <!-- 更新用户音乐关系 -->
+    <update id="updateUserMusic">
+        UPDATE user_music
+        SET status = #{status}, update_time = NOW()
+        WHERE user_id = #{userId} AND music_id = #{musicId} AND is_deleted = 0
+    </update>
+
+    <!-- 删除用户音乐关系 -->
+    <update id="deleteUserMusic">
+        UPDATE user_music
+        SET is_deleted = 1, update_time = NOW()
+        WHERE user_id = #{userId} AND music_id = #{musicId} AND is_deleted = 0
+    </update>
+
+    <!-- 查询用户特定状态的音乐列表 -->
+    <select id="getUserMusicListByStatus" resultMap="MusicResultMap">
+        SELECT
+            m.id, m.music_name, m.singer, m.album, m.cover_url,
+            m.intro, m.average_score, m.category,
+            m.duration, m.rank_type, m.create_time
+        FROM music m
+                 INNER JOIN user_music um ON m.id = um.music_id
+        WHERE um.user_id = #{userId}
+          <if test="status != null and status != 0">
+            AND um.status = #{status}
+          </if>
+          AND um.is_deleted = 0
+          AND m.is_deleted = 0
+        ORDER BY um.update_time DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <!-- 查询用户特定状态的音乐数量 -->
+    <select id="getUserMusicCountByStatus" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM user_music
+        WHERE user_id = #{userId} 
+        <if test="status != null and status != 0">
+            AND status = #{status} 
+        </if>
+        AND is_deleted = 0
+    </select>
+
+
+    <!-- ========== 评论相关 ========== -->
+
+    <!-- 增加评论数 -->
+    <update id="incrementCommentCount">
+        UPDATE music
+        SET comment_count = IFNULL(comment_count, 0) + 1,
+            update_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <!-- 减少评论数 -->
+    <update id="decrementCommentCount">
+        UPDATE music
+        SET comment_count = GREATEST(IFNULL(comment_count, 1) - 1, 0),
+            update_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <!-- 查询音乐评论数 -->
+    <select id="getCommentCount" resultType="java.lang.Integer">
+        SELECT COUNT(*)
+        FROM t_comment
+        WHERE target_type = 3 AND target_id = #{musicId} AND status = 1 AND audit_status = 1
+    </select>
+
+
+    <!-- ========== 评分相关 ========== -->
+
+    <!-- 更新评分 -->
+    <update id="updateRating">
+        UPDATE music
+        SET average_score = #{rating},
+            update_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <!-- 获取音乐的平均评分 -->
+    <select id="getAverageRating" resultType="java.lang.Double">
+        SELECT AVG(rating)
+        FROM t_comment
+        WHERE target_type = 3 AND target_id = #{musicId} AND rating IS NOT NULL AND status = 1 AND audit_status = 1
+    </select>
+
+    <!-- 获取评分分布 -->
+    <select id="getRatingDistribution" resultType="java.util.Map">
+        SELECT
+            rating,
+            COUNT(*) as count
+        FROM t_comment
+        WHERE target_type = 3 AND target_id = #{musicId} AND rating IS NOT NULL AND status = 1 AND audit_status = 1
+        GROUP BY rating
+        ORDER BY rating
+    </select>
+
+
+    <!-- ========== 统计数据 ========== -->
+
+    <!-- 查询特定状态的用户数量 -->
+    <select id="getUserCountByStatus" resultType="java.lang.Integer">
+        SELECT COUNT(*)
+        FROM user_music
+        WHERE music_id = #{musicId} AND status = #{status} AND is_deleted = 0
+    </select>
+
+    <!-- 获取音乐统计数据 - 这个可以保留，但Service层已不再直接使用 -->
+    <select id="getMusicStats" resultType="java.util.Map">
+        SELECT
+            m.id as musicId,
+            m.music_name as musicName,
+            m.singer,
+            m.album,
+            m.cover_url as cover,
+            IFNULL(m.average_score, 0) as averageScore,
+            (SELECT COUNT(*) FROM t_comment WHERE target_type = 3 AND target_id = m.id AND status = 1) as commentCount,
+            (SELECT COUNT(*) FROM user_music WHERE music_id = m.id AND status = 1 AND is_deleted = 0) as wantCount,
+            (SELECT COUNT(*) FROM user_music WHERE music_id = m.id AND status = 2 AND is_deleted = 0) as listeningCount,
+            (SELECT COUNT(*) FROM user_music WHERE music_id = m.id AND status = 3 AND is_deleted = 0) as listenedCount
+        FROM music m
+        WHERE m.id = #{musicId} AND m.is_deleted = 0
+    </select>
+
+    <select id="getMusicList" resultMap="MusicResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM music
+        WHERE is_deleted = 0
+        ORDER BY create_time DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="getMusicTotal" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM music
+        WHERE is_deleted = 0
+    </select>
+    <!-- 随机获取推荐音乐 -->
+    <select id="getRecommendMusics" resultMap="MusicResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM music
+        WHERE is_deleted = 0
+        ORDER BY RAND()
+        LIMIT #{limit}
+    </select>
+</mapper>

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.edu.b_f_m_share.mapper.FollowMapper">
+
+    <insert id="insertFollow">
+        INSERT INTO follow (user_id, following_id, create_time, is_deleted)
+        VALUES (#{userId}, #{followingId}, #{now}, 0)
+        ON DUPLICATE KEY UPDATE
+        is_deleted = 0,
+        create_time = #{now}
+    </insert>
+
+    <update id="deleteFollow">
+        UPDATE follow
+        SET is_deleted = 1, create_time = #{now}
+        WHERE user_id = #{userId} AND following_id = #{followingId} AND is_deleted = 0
+    </update>
+
+    <select id="checkFollow" resultType="int">
+        SELECT COUNT(*)
+        FROM follow
+        WHERE user_id = #{userId} AND following_id = #{followingId} AND is_deleted = 0
+    </select>
+
+    <select id="countFans" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM follow
+        WHERE following_id = #{userId} AND is_deleted = 0
+    </select>
+
+    <select id="countFollowing" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM follow
+        WHERE user_id = #{userId} AND is_deleted = 0
+    </select>
+
+    <select id="selectFansIds" resultType="java.lang.Long">
+        SELECT user_id
+        FROM follow
+        WHERE following_id = #{userId} AND is_deleted = 0
+        ORDER BY create_time DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+</mapper>

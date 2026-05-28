@@ -1,0 +1,257 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.edu.b_f_m_share.mapper.ChatMapper">
+
+    <resultMap id="ChatMessageResultMap" type="com.edu.b_f_m_share.entity.ChatMessage">
+        <id property="id" column="id"/>
+        <result property="fromUserId" column="from_user_id"/>
+        <result property="toUserId" column="to_user_id"/>
+        <result property="content" column="content"/>
+        <result property="messageType" column="message_type"/>
+        <result property="status" column="status"/>
+        <result property="createTime" column="create_time"/>
+        <result property="isDeleted" column="is_deleted"/>
+        <result property="isWithdrawn" column="is_withdrawn"/>
+        <result property="fromUserDeleted" column="from_user_deleted"/>
+        <result property="toUserDeleted" column="to_user_deleted"/>
+    </resultMap>
+
+    <resultMap id="ChatListResultMap" type="com.edu.b_f_m_share.vo.ChatListVO">
+        <result property="friendId" column="friend_id"/>
+        <result property="friendName" column="friend_name"/>
+        <result property="friendAvatar" column="friend_avatar"/>
+        <result property="lastMessage" column="last_message"/>
+        <result property="lastMessageTime" column="last_message_time"/>
+        <result property="unreadCount" column="unread_count"/>
+    </resultMap>
+
+    <!-- 插入聊天消息 -->
+    <insert id="insert" parameterType="com.edu.b_f_m_share.entity.ChatMessage" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO chat_message (
+            from_user_id, to_user_id, content, message_type, status, create_time
+        ) VALUES (
+                     #{fromUserId}, #{toUserId}, #{content}, #{messageType}, #{status}, #{createTime}
+                 )
+    </insert>
+
+    <!-- 批量插入聊天消息 -->
+    <insert id="insertBatch" parameterType="list">
+        INSERT INTO chat_message (
+        from_user_id, to_user_id, content, message_type, status, create_time
+        ) VALUES
+        <foreach collection="list" item="item" separator=",">
+            (#{item.fromUserId}, #{item.toUserId}, #{item.content}, #{item.messageType}, #{item.status}, #{item.createTime})
+        </foreach>
+    </insert>
+
+    <!-- 根据ID查询聊天消息 -->
+    <select id="getById" resultMap="ChatMessageResultMap">
+        SELECT * FROM chat_message
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+
+    <!-- 查询聊天历史记录 -->
+    <select id="selectChatHistory" resultMap="ChatMessageResultMap">
+        SELECT *
+        FROM chat_message
+        WHERE is_deleted = 0
+          AND ((from_user_id = #{userId} AND to_user_id = #{friendId} AND (from_user_deleted = 0 OR from_user_deleted IS NULL))
+            OR (from_user_id = #{friendId} AND to_user_id = #{userId} AND (to_user_deleted = 0 OR to_user_deleted IS NULL)))
+        ORDER BY create_time DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <!-- 查询聊天历史记录总数 -->
+    <select id="countChatHistory" resultType="long">
+        SELECT COUNT(*)
+        FROM chat_message
+        WHERE is_deleted = 0
+          AND ((from_user_id = #{userId} AND to_user_id = #{friendId})
+            OR (from_user_id = #{friendId} AND to_user_id = #{userId}))
+    </select>
+
+    <!-- 查询指定ID之后的新消息 -->
+    <select id="selectNewMessages" resultMap="ChatMessageResultMap">
+        SELECT *
+        FROM chat_message
+        WHERE is_deleted = 0
+          AND to_user_id = #{userId}
+          AND from_user_id = #{friendId}
+          AND id > #{lastMsgId}
+        ORDER BY create_time ASC
+    </select>
+
+    <!-- 查询所有未读消息（用于长轮询） -->
+    <select id="selectAllUnreadMessages" resultMap="ChatMessageResultMap">
+        SELECT *
+        FROM chat_message
+        WHERE is_deleted = 0
+        AND to_user_id = #{userId}
+        AND status = 0
+        <if test="lastMsgId != null and lastMsgId > 0">
+            AND id > #{lastMsgId}
+        </if>
+        ORDER BY create_time ASC
+    </select>
+
+    <!-- 查询最近联系人列表（已移除nickname） -->
+    <select id="selectRecentChats" resultMap="ChatListResultMap">
+        SELECT
+            u.id as friend_id,
+            u.username as friend_name,
+            u.avatar as friend_avatar,
+            cm.content as last_message,
+            cm.create_time as last_message_time,
+            (
+                SELECT COUNT(*)
+                FROM chat_message
+                WHERE to_user_id = #{userId}
+                  AND from_user_id = u.id
+                  AND status = 0
+                  AND is_deleted = 0
+            ) as unread_count
+        FROM (
+                 SELECT
+                     CASE
+                         WHEN from_user_id = #{userId} THEN to_user_id
+                         ELSE from_user_id
+                         END as friend_id,
+                     MAX(create_time) as max_time
+                 FROM chat_message
+                 WHERE is_deleted = 0
+                   AND (from_user_id = #{userId} OR to_user_id = #{userId})
+                 GROUP BY friend_id
+             ) t
+                 LEFT JOIN user u ON t.friend_id = u.id AND u.is_deleted = 0
+                 LEFT JOIN chat_message cm ON (
+                                                  (cm.from_user_id = #{userId} AND cm.to_user_id = t.friend_id)
+                                                      OR (cm.from_user_id = t.friend_id AND cm.to_user_id = #{userId})
+                                                  ) AND cm.create_time = t.max_time AND cm.is_deleted = 0
+        WHERE u.id IS NOT NULL
+        ORDER BY t.max_time DESC
+    </select>
+
+    <!-- 查询未读消息数量（按好友分组） -->
+    <select id="selectUnreadCount" resultType="java.util.Map">
+        SELECT
+            from_user_id,
+            COUNT(*) as count
+        FROM chat_message
+        WHERE to_user_id = #{userId}
+          AND status = 0
+          AND is_deleted = 0
+        GROUP BY from_user_id
+    </select>
+
+    <!-- 查询与特定好友的未读消息数量 -->
+    <select id="selectUnreadCountWithFriend" resultType="integer">
+        SELECT COUNT(*)
+        FROM chat_message
+        WHERE to_user_id = #{userId}
+          AND from_user_id = #{friendId}
+          AND status = 0
+          AND is_deleted = 0
+    </select>
+
+    <!-- 将消息标记为已读 -->
+    <update id="updateMessagesToRead">
+        UPDATE chat_message
+        SET status = 1
+        WHERE to_user_id = #{userId}
+          AND from_user_id = #{friendId}
+          AND status = 0
+          AND is_deleted = 0
+    </update>
+
+    <!-- 将指定消息标记为已读 -->
+    <update id="updateMessagesToReadByIds">
+        UPDATE chat_message
+        SET status = 1
+        WHERE to_user_id = #{userId}
+        AND id IN
+        <foreach collection="messageIds" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+        AND is_deleted = 0
+    </update>
+
+    <!-- 查询最后一条消息 -->
+    <select id="selectLastMessage" resultMap="ChatMessageResultMap">
+        SELECT *
+        FROM chat_message
+        WHERE is_deleted = 0
+          AND ((from_user_id = #{userId} AND to_user_id = #{friendId})
+            OR (from_user_id = #{friendId} AND to_user_id = #{userId}))
+        ORDER BY create_time DESC
+        LIMIT 1
+    </select>
+
+    <!-- 删除聊天记录 -->
+    <update id="deleteChatHistory">
+        UPDATE chat_message
+        SET is_deleted = 1
+        WHERE ((from_user_id = #{userId} AND to_user_id = #{friendId})
+            OR (from_user_id = #{friendId} AND to_user_id = #{userId}))
+    </update>
+
+    <!-- 获取用户的所有好友ID（使用sys_user表） -->
+    <select id="selectFriendIds" resultType="long">
+        SELECT
+            CASE
+                WHEN user_id = #{userId} THEN friend_id
+                ELSE user_id
+                END as friend_id
+        FROM friendship
+        WHERE (user_id = #{userId} OR friend_id = #{userId})
+          AND status = 1
+          AND is_deleted = 0
+    </select>
+
+    <!-- 检查是否是好友关系 -->
+    <select id="checkFriendship" resultType="int">
+        SELECT COUNT(*)
+        FROM friendship
+        WHERE ((user_id = #{userId} AND friend_id = #{friendId})
+            OR (user_id = #{friendId} AND friend_id = #{userId}))
+          AND status = 1
+          AND is_deleted = 0
+    </select>
+
+    <!-- 撤回消息 -->
+    <update id="withdrawMessage">
+        UPDATE chat_message
+        SET is_withdrawn = 1,
+            content = '消息已撤回'
+        WHERE id = #{messageId}
+          AND from_user_id = #{userId}
+          AND is_deleted = 0
+          AND is_withdrawn = 0
+          AND TIMESTAMPDIFF(MINUTE, create_time, NOW()) &lt;= 2
+    </update>
+
+    <!-- 删除消息（仅标记发送方删除） -->
+    <update id="deleteMessageForUser">
+        UPDATE chat_message
+        SET 
+            <choose>
+                <when test="userId == fromUserId">
+                    from_user_deleted = 1
+                </when>
+                <otherwise>
+                    to_user_deleted = 1
+                </otherwise>
+            </choose>
+        WHERE id = #{messageId}
+          AND (from_user_id = #{userId} OR to_user_id = #{userId})
+          AND is_deleted = 0
+    </update>
+
+    <!-- 查询消息详情 -->
+    <select id="getMessageById" resultMap="ChatMessageResultMap">
+        SELECT * FROM chat_message
+        WHERE id = #{messageId} AND is_deleted = 0
+    </select>
+
+</mapper>

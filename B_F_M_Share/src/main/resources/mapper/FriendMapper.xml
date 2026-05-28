@@ -1,0 +1,432 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.edu.b_f_m_share.mapper.FriendMapper">
+
+    <!-- ====================== 结果映射 ====================== -->
+
+    <!-- Friendship实体类结果映射 -->
+    <resultMap id="FriendshipResultMap" type="com.edu.b_f_m_share.entity.Friendship">
+        <id property="id" column="id"/>
+        <result property="userId" column="user_id"/>
+        <result property="friendId" column="friend_id"/>
+        <result property="remark" column="remark"/>
+        <result property="status" column="status"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+        <result property="isDeleted" column="is_deleted"/>
+    </resultMap>
+
+    <!-- FriendRequest实体类结果映射 -->
+    <resultMap id="FriendRequestResultMap" type="com.edu.b_f_m_share.entity.FriendRequest">
+        <id property="id" column="id"/>
+        <result property="fromUserId" column="from_user_id"/>
+        <result property="toUserId" column="to_user_id"/>
+        <result property="message" column="message"/>
+        <result property="status" column="status"/>
+        <result property="isRead" column="is_read"/>
+        <result property="createTime" column="create_time"/>
+        <result property="handleTime" column="handle_time"/>
+        <result property="isDeleted" column="is_deleted"/>
+    </resultMap>
+
+    <!-- FriendVO视图对象结果映射（已移除nickname） -->
+    <resultMap id="FriendVOResultMap" type="com.edu.b_f_m_share.vo.FriendVO">
+        <result property="id" column="id"/>
+        <result property="username" column="username"/>
+        <result property="avatar" column="avatar"/>
+        <result property="bio" column="intro"/>
+        <result property="remark" column="remark"/>
+        <result property="isBlocked" column="is_blocked"/>
+        <result property="friendTime" column="friend_time"/>
+        <result property="lastChatTime" column="last_chat_time"/>
+        <result property="unreadCount" column="unread_count"/>
+    </resultMap>
+
+    <!-- FriendRequestVO视图对象结果映射（已移除nickname） -->
+    <resultMap id="FriendRequestVOResultMap" type="com.edu.b_f_m_share.vo.FriendRequestVO">
+        <result property="id" column="id"/>
+        <result property="fromUserId" column="from_user_id"/>
+        <result property="fromUsername" column="from_username"/>
+        <result property="fromAvatar" column="from_avatar"/>
+        <result property="toUserId" column="to_user_id"/>
+        <result property="toUsername" column="to_username"/>
+        <result property="toAvatar" column="to_avatar"/>
+        <result property="message" column="message"/>
+        <result property="status" column="status"/>
+        <result property="isRead" column="is_read"/>
+        <result property="createTime" column="create_time"/>
+        <result property="handleTime" column="handle_time"/>
+    </resultMap>
+
+    <!-- ====================== 好友关系相关 ====================== -->
+
+    <!-- 插入好友关系 -->
+    <insert id="insertFriendship" parameterType="com.edu.b_f_m_share.entity.Friendship" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO friendship (
+            user_id,
+            friend_id,
+            remark,
+            status,
+            create_time,
+            update_time
+        ) VALUES (
+                     #{userId},
+                     #{friendId},
+                     #{remark},
+                     #{status},
+                     #{createTime},
+                     #{updateTime}
+                 )
+    </insert>
+
+    <!-- 批量插入双向好友关系 -->
+    <insert id="insertFriendshipBatch">
+        INSERT INTO friendship (
+            user_id,
+            friend_id,
+            status,
+            create_time,
+            update_time
+        ) VALUES
+              (#{userId}, #{friendId}, #{status}, #{now}, #{now}),
+              (#{friendId}, #{userId}, #{status}, #{now}, #{now})
+    </insert>
+
+    <!-- 查询好友列表（已移除nickname） -->
+    <select id="selectFriendList" resultMap="FriendVOResultMap">
+        SELECT
+            u.id,
+            u.username,
+            u.avatar,
+            u.intro,
+            f.remark,
+            CASE WHEN f.status = 2 THEN 1 ELSE 0 END as is_blocked,
+            f.create_time as friend_time,
+            (
+                SELECT create_time
+                FROM chat_message
+                WHERE ((from_user_id = #{userId} AND to_user_id = u.id)
+                    OR (from_user_id = u.id AND to_user_id = #{userId}))
+                  AND is_deleted = 0
+                ORDER BY create_time DESC
+                LIMIT 1
+            ) as last_chat_time,
+            (
+                SELECT COUNT(*)
+                FROM chat_message
+                WHERE to_user_id = #{userId}
+                  AND from_user_id = u.id
+                  AND status = 0
+                  AND is_deleted = 0
+            ) as unread_count
+        FROM friendship f
+                 INNER JOIN user u ON f.friend_id = u.id
+        WHERE f.user_id = #{userId}
+          AND f.status = 1
+          AND f.is_deleted = 0
+          AND u.is_deleted = 0
+        ORDER BY last_chat_time DESC, f.create_time DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <!-- 查询好友详情（已移除nickname） -->
+    <select id="selectFriendDetail" resultMap="FriendVOResultMap">
+        SELECT
+            u.id,
+            u.username,
+            u.avatar,
+            u.intro,
+            f.remark,
+            CASE WHEN f.status = 2 THEN 1 ELSE 0 END as is_blocked,
+            f.create_time as friend_time,
+            (
+                SELECT create_time
+                FROM chat_message
+                WHERE ((from_user_id = #{userId} AND to_user_id = u.id)
+                    OR (from_user_id = u.id AND to_user_id = #{userId}))
+                  AND is_deleted = 0
+                ORDER BY create_time DESC
+                LIMIT 1
+            ) as last_chat_time,
+            (
+                SELECT COUNT(*)
+                FROM chat_message
+                WHERE to_user_id = #{userId}
+                  AND from_user_id = u.id
+                  AND status = 0
+                  AND is_deleted = 0
+            ) as unread_count
+        FROM friendship f
+                 INNER JOIN user u ON f.friend_id = u.id
+        WHERE f.user_id = #{userId}
+          AND f.friend_id = #{friendId}
+          AND f.is_deleted = 0
+          AND u.is_deleted = 0
+    </select>
+
+    <!-- 统计好友列表总数 -->
+    <select id="countFriendList" resultType="long">
+        SELECT COUNT(*)
+        FROM friendship
+        WHERE user_id = #{userId}
+          AND status = 1
+          AND is_deleted = 0
+    </select>
+
+    <!-- 查询黑名单列表 -->
+    <select id="selectBlockList" resultMap="FriendVOResultMap">
+        SELECT
+            u.id,
+            u.username,
+            u.avatar,
+            u.intro,
+            f.remark,
+            1 as is_blocked,
+            f.create_time as friend_time,
+            NULL as last_chat_time,
+            0 as unread_count
+        FROM friendship f
+                 INNER JOIN user u ON f.friend_id = u.id
+        WHERE f.user_id = #{userId}
+          AND f.status = 2
+          AND f.is_deleted = 0
+          AND u.is_deleted = 0
+        ORDER BY f.update_time DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <!-- 统计黑名单列表总数 -->
+    <select id="countBlockList" resultType="long">
+        SELECT COUNT(*)
+        FROM friendship
+        WHERE user_id = #{userId}
+          AND status = 2
+          AND is_deleted = 0
+    </select>
+
+    <!-- 查询好友关系 -->
+    <select id="selectFriendship" resultMap="FriendshipResultMap">
+        SELECT
+            id,
+            user_id,
+            friend_id,
+            remark,
+            status,
+            create_time,
+            update_time,
+            is_deleted
+        FROM friendship
+        WHERE user_id = #{userId}
+          AND friend_id = #{friendId}
+          AND is_deleted = 0
+        LIMIT 1
+    </select>
+
+    <!-- 删除单向好友关系 -->
+    <update id="deleteFriendship">
+        UPDATE friendship
+        SET is_deleted = 1,
+            update_time = #{now}
+        WHERE user_id = #{userId}
+          AND friend_id = #{friendId}
+    </update>
+
+    <!-- 批量删除双向好友关系 -->
+    <update id="deleteFriendshipBatch">
+        UPDATE friendship
+        SET is_deleted = 1,
+            update_time = #{now}
+        WHERE (user_id = #{userId} AND friend_id = #{friendId})
+           OR (user_id = #{friendId} AND friend_id = #{userId})
+    </update>
+
+    <!-- 更新好友备注 -->
+    <update id="updateFriendRemark">
+        UPDATE friendship
+        SET remark = #{remark},
+            update_time = #{now}
+        WHERE user_id = #{userId}
+          AND friend_id = #{friendId}
+    </update>
+
+    <!-- 更新好友状态（拉黑/取消拉黑） -->
+    <update id="updateFriendStatus">
+        UPDATE friendship
+        SET status = #{status},
+            update_time = #{now}
+        WHERE user_id = #{userId}
+          AND friend_id = #{friendId}
+    </update>
+
+    <!-- 检查是否是好友 -->
+    <select id="checkIsFriend" resultType="int">
+        SELECT COUNT(*)
+        FROM friendship
+        WHERE user_id = #{userId}
+          AND friend_id = #{friendId}
+          AND status = 1
+          AND is_deleted = 0
+    </select>
+
+    <!-- 查询所有好友ID列表 -->
+    <select id="selectFriendIds" resultType="long">
+        SELECT friend_id
+        FROM friendship
+        WHERE user_id = #{userId}
+          AND status = 1
+          AND is_deleted = 0
+    </select>
+
+
+    <!-- ====================== 好友请求相关 ====================== -->
+
+    <!-- 插入好友请求 -->
+    <insert id="insertFriendRequest" parameterType="com.edu.b_f_m_share.entity.FriendRequest" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO friend_request (
+            from_user_id,
+            to_user_id,
+            message,
+            status,
+            is_read,
+            create_time
+        ) VALUES (
+                     #{fromUserId},
+                     #{toUserId},
+                     #{message},
+                     #{status},
+                     #{isRead},
+                     #{createTime}
+                 )
+    </insert>
+
+    <!-- 根据ID查询好友请求 -->
+    <select id="selectFriendRequestById" resultMap="FriendRequestResultMap">
+        SELECT
+            id,
+            from_user_id,
+            to_user_id,
+            message,
+            status,
+            is_read,
+            create_time,
+            handle_time,
+            is_deleted
+        FROM friend_request
+        WHERE id = #{id}
+          AND is_deleted = 0
+    </select>
+
+    <!-- 查询是否存在待处理的请求 -->
+    <select id="selectPendingRequest" resultType="int">
+        SELECT COUNT(*)
+        FROM friend_request
+        WHERE from_user_id = #{fromUserId}
+          AND to_user_id = #{toUserId}
+          AND status = 0
+          AND is_deleted = 0
+    </select>
+
+    <!-- 查询收到的好友请求列表（已移除nickname） -->
+    <select id="selectReceivedRequests" resultMap="FriendRequestVOResultMap">
+        SELECT
+            fr.id,
+            fr.from_user_id,
+            u.username as from_username,
+            u.avatar as from_avatar,
+            fr.to_user_id,
+            tu.username as to_username,
+            tu.avatar as to_avatar,
+            fr.message,
+            fr.status,
+            fr.is_read,
+            fr.create_time,
+            fr.handle_time
+        FROM friend_request fr
+                 INNER JOIN user u ON fr.from_user_id = u.id
+                 LEFT JOIN user tu ON fr.to_user_id = tu.id
+        WHERE fr.to_user_id = #{userId}
+          AND fr.is_deleted = 0
+        ORDER BY
+            CASE WHEN fr.status = 0 THEN 0 ELSE 1 END,
+            fr.create_time DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <!-- 统计收到的好友请求总数 -->
+    <select id="countReceivedRequests" resultType="long">
+        SELECT COUNT(*)
+        FROM friend_request
+        WHERE to_user_id = #{userId}
+          AND is_deleted = 0
+    </select>
+
+    <!-- 查询发送的好友请求列表（已移除nickname） -->
+    <select id="selectSentRequests" resultMap="FriendRequestVOResultMap">
+        SELECT
+            fr.id,
+            fr.from_user_id,
+            u.username as from_username,
+            u.avatar as from_avatar,
+            fr.to_user_id,
+            tu.username as to_username,
+            tu.avatar as to_avatar,
+            fr.message,
+            fr.status,
+            fr.is_read,
+            fr.create_time,
+            fr.handle_time
+        FROM friend_request fr
+                 INNER JOIN user u ON fr.from_user_id = u.id
+                 LEFT JOIN user tu ON fr.to_user_id = tu.id
+        WHERE fr.from_user_id = #{userId}
+          AND fr.is_deleted = 0
+        ORDER BY fr.create_time DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <!-- 统计发送的好友请求总数 -->
+    <select id="countSentRequests" resultType="long">
+        SELECT COUNT(*)
+        FROM friend_request
+        WHERE from_user_id = #{userId}
+          AND is_deleted = 0
+    </select>
+
+    <!-- 更新好友请求状态 -->
+    <update id="updateFriendRequestStatus">
+        UPDATE friend_request
+        SET status = #{status},
+            handle_time = #{handleTime}
+        WHERE id = #{id}
+    </update>
+
+    <!-- 标记所有好友请求为已读 -->
+    <update id="markRequestsAsRead">
+        UPDATE friend_request
+        SET is_read = 1,
+            update_time = #{now}
+        WHERE to_user_id = #{userId}
+          AND is_read = 0
+          AND is_deleted = 0
+    </update>
+
+    <!-- 查询未读好友请求数量 -->
+    <select id="selectUnreadRequestCount" resultType="long">
+        SELECT COUNT(*)
+        FROM friend_request
+        WHERE to_user_id = #{userId}
+          AND is_read = 0
+          AND is_deleted = 0
+    </select>
+
+    <!-- 删除好友请求 -->
+    <update id="deleteFriendRequest">
+        UPDATE friend_request
+        SET is_deleted = 1,
+            update_time = #{now}
+        WHERE id = #{id}
+    </update>
+
+</mapper>

@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.edu.b_f_m_share.mapper.AdminMapper">
+
+    <!-- 统计用户总数 -->
+    <select id="countUsers" resultType="long">
+        SELECT COUNT(*) FROM user WHERE is_deleted = 0
+    </select>
+
+    <!-- 统计动态总数 -->
+    <select id="countMoments" resultType="long">
+        SELECT COUNT(*) FROM t_moment WHERE is_deleted = 0
+    </select>
+
+    <!-- 统计举报待处理数 -->
+    <select id="countReports" resultType="long">
+        SELECT COUNT(*) FROM t_report WHERE audit_status = 0 AND is_deleted = 0
+    </select>
+
+    <!-- 统计图书总数 -->
+    <select id="countBooks" resultType="long">
+        SELECT COUNT(*) FROM book WHERE is_deleted = 0
+    </select>
+
+    <!-- 统计电影总数 -->
+    <select id="countFilms" resultType="long">
+        SELECT COUNT(*) FROM film WHERE is_deleted = 0
+    </select>
+
+    <!-- 统计音乐总数 -->
+    <select id="countMusics" resultType="long">
+        SELECT COUNT(*) FROM music WHERE is_deleted = 0
+    </select>
+
+    <!-- 用户列表查询 -->
+    <select id="selectUserList" resultType="com.edu.b_f_m_share.entity.User">
+        SELECT * FROM user
+        WHERE is_deleted = 0
+        <if test="keyword != null and keyword != ''">
+            AND username LIKE CONCAT('%', #{keyword}, '%')
+        </if>
+        ORDER BY create_time DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="countUserList" resultType="long">
+        SELECT COUNT(*) FROM user
+        WHERE is_deleted = 0
+        <if test="keyword != null and keyword != ''">
+            AND username LIKE CONCAT('%', #{keyword}, '%')
+        </if>
+    </select>
+
+    <!-- 更新用户状态 -->
+    <update id="updateUserStatus">
+        UPDATE user
+        SET status = #{status},
+            disable_end_time = #{disableEndTime},
+            violate_count = #{violateCount},
+            update_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <!-- 动态列表查询 -->
+    <select id="selectMomentList" resultType="com.edu.b_f_m_share.entity.Moment">
+        SELECT * FROM t_moment
+        WHERE is_deleted = 0
+        <if test="keyword != null and keyword != ''">
+            AND content LIKE CONCAT('%', #{keyword}, '%')
+        </if>
+        ORDER BY publish_time DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="countMomentList" resultType="long">
+        SELECT COUNT(*) FROM t_moment
+        WHERE is_deleted = 0
+        <if test="keyword != null and keyword != ''">
+            AND content LIKE CONCAT('%', #{keyword}, '%')
+        </if>
+    </select>
+
+    <!-- 删除动态 -->
+    <update id="deleteMoment">
+        UPDATE t_moment SET is_deleted = 1 WHERE id = #{id}
+    </update>
+
+    <!-- 删除评论 -->
+    <update id="deleteComment">
+        UPDATE t_comment SET status = 0 WHERE id = #{id}
+    </update>
+    
+    <!-- 删除评论的直接回复 -->
+    <update id="deleteCommentReplies">
+        UPDATE t_comment SET status = 0 WHERE reply_comment_id = #{id}
+    </update>
+
+    <!-- 举报列表查询 -->
+    <select id="selectReportList" resultType="com.edu.b_f_m_share.entity.Report">
+        SELECT * FROM t_report
+        WHERE is_deleted = 0
+        <if test="status != null">
+            AND audit_status = #{status}
+        </if>
+        ORDER BY report_time DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="countReportList" resultType="long">
+        SELECT COUNT(*) FROM t_report
+        WHERE is_deleted = 0
+        <if test="status != null">
+            AND audit_status = #{status}
+        </if>
+    </select>
+
+    <!-- 更新举报状态 -->
+    <update id="updateReportStatus">
+        UPDATE t_report
+        SET audit_status = #{status},
+            audit_admin_id = #{adminId},
+            audit_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <select id="getReportById" resultType="com.edu.b_f_m_share.entity.Report">
+        SELECT * FROM t_report WHERE id = #{id}
+    </select>
+
+    <!-- 待审核动态查询 -->
+    <select id="selectPendingMoments" resultType="com.edu.b_f_m_share.entity.Moment">
+        SELECT * FROM t_moment
+        WHERE is_deleted = 0 AND audit_status = 0
+        ORDER BY publish_time ASC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="countPendingMoments" resultType="long">
+        SELECT COUNT(*) FROM t_moment
+        WHERE is_deleted = 0 AND audit_status = 0
+    </select>
+
+    <!-- 待审核评论查询 -->
+    <select id="selectPendingComments" resultType="com.edu.b_f_m_share.entity.Comment">
+        SELECT * FROM t_comment
+        WHERE status = 1 AND audit_status = 0
+        ORDER BY create_time ASC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="countPendingComments" resultType="long">
+        SELECT COUNT(*) FROM t_comment
+        WHERE status = 1 AND audit_status = 0
+    </select>
+
+    <!-- 更新动态审核状态 -->
+    <update id="updateMomentAuditStatus">
+        UPDATE t_moment
+        SET audit_status = #{status}, update_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <!-- 更新评论审核状态 -->
+    <update id="updateCommentAuditStatus">
+        UPDATE t_comment
+        SET audit_status = #{status}, update_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <!-- 批量更新动态审核状态 -->
+    <update id="batchUpdateMomentAuditStatus">
+        UPDATE t_moment
+        SET audit_status = #{status}, update_time = NOW()
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </update>
+
+    <!-- 批量更新评论审核状态 -->
+    <update id="batchUpdateCommentAuditStatus">
+        UPDATE t_comment
+        SET audit_status = #{status}, update_time = NOW()
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </update>
+</mapper>

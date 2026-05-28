@@ -1,0 +1,194 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.edu.b_f_m_share.mapper.CommentMapper">
+
+    <!-- 结果映射 - 添加 syncToMoment 和 image 字段 -->
+    <resultMap id="commentResultMap" type="com.edu.b_f_m_share.entity.Comment">
+        <id property="id" column="id"/>
+        <result property="targetType" column="target_type"/>
+        <result property="targetId" column="target_id"/>
+        <result property="userId" column="user_id"/>
+        <result property="content" column="content"/>
+        <result property="images" column="image"/>
+        <result property="rating" column="rating"/>
+        <result property="replyCommentId" column="reply_comment_id"/>
+        <result property="replyUserId" column="reply_user_id"/>
+        <result property="likeCount" column="like_count"/>
+        <result property="replyCount" column="reply_count"/>
+        <result property="status" column="status"/>
+        <!-- 添加 sync_to_moment 字段映射 -->
+        <result property="syncToMoment" column="sync_to_moment"/>
+        <result property="auditStatus" column="audit_status"/>
+        <result property="violationWords" column="violation_words"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
+
+    <!-- 插入评论 - 添加 sync_to_moment 和 image 字段 -->
+    <insert id="insert" parameterType="com.edu.b_f_m_share.entity.Comment" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO t_comment (
+            target_type, target_id, user_id, content, image, rating,
+            reply_comment_id, reply_user_id, like_count, reply_count, status,
+            sync_to_moment, audit_status, violation_words, create_time, update_time
+        ) VALUES (
+                     #{targetType}, #{targetId}, #{userId}, #{content}, #{images}, #{rating},
+                     #{replyCommentId}, #{replyUserId}, #{likeCount}, #{replyCount}, #{status},
+                     #{syncToMoment}, #{auditStatus}, #{violationWords}, NOW(), NOW()
+                 )
+    </insert>
+
+    <!-- 根据ID查询评论 -->
+    <select id="getById" resultMap="commentResultMap">
+        SELECT * FROM t_comment
+        WHERE id = #{id} AND status = 1 AND audit_status = 1
+    </select>
+
+    <!-- 更新评论 -->
+    <update id="update" parameterType="com.edu.b_f_m_share.entity.Comment">
+        UPDATE t_comment
+        SET content = #{content},
+            rating = #{rating},
+            update_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <!-- 逻辑删除评论 -->
+    <update id="delete">
+        UPDATE t_comment
+        SET status = 0,
+            update_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <!-- 逻辑删除回复 -->
+    <update id="deleteReplies">
+        UPDATE t_comment
+        SET status = 0,
+            update_time = NOW()
+        WHERE reply_comment_id = #{parentId}
+    </update>
+
+    <!-- 获取主评论列表 -->
+    <select id="getMainComments" resultMap="commentResultMap">
+        SELECT * FROM t_comment
+        WHERE target_type = #{targetType}
+          AND target_id = #{targetId}
+          AND reply_comment_id = 0
+          AND status = 1
+          AND audit_status = 1
+        ORDER BY ${orderBy}
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <!-- 获取主评论总数 -->
+    <select id="getMainCommentTotal" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM t_comment
+        WHERE target_type = #{targetType}
+          AND target_id = #{targetId}
+          AND reply_comment_id = 0
+          AND status = 1
+          AND audit_status = 1
+    </select>
+
+    <!-- 获取回复列表 -->
+    <select id="getReplies" resultMap="commentResultMap">
+        SELECT * FROM t_comment
+        WHERE reply_comment_id = #{parentId}
+          AND status = 1
+          AND audit_status = 1
+        ORDER BY ${orderBy}
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <!-- 获取回复总数 -->
+    <select id="getRepliesTotal" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM t_comment
+        WHERE reply_comment_id = #{parentId}
+          AND status = 1
+          AND audit_status = 1
+    </select>
+
+    <!-- 获取用户评论列表 -->
+    <select id="getUserComments" resultMap="commentResultMap">
+        SELECT * FROM t_comment
+        WHERE user_id = #{userId}
+        AND status = 1
+        AND audit_status = 1
+        <if test="targetType != null">
+            AND target_type = #{targetType}
+        </if>
+        ORDER BY ${orderBy}
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <!-- 获取用户评论总数 -->
+    <select id="getUserCommentsTotal" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM t_comment
+        WHERE user_id = #{userId}
+        AND status = 1
+        AND audit_status = 1
+        <if test="targetType != null">
+            AND target_type = #{targetType}
+        </if>
+    </select>
+
+    <!-- 根据ID列表查询评论 -->
+    <select id="getCommentListByIds" resultMap="commentResultMap">
+        SELECT * FROM t_comment
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+        AND status = 1
+        ORDER BY create_time DESC
+    </select>
+
+    <!-- 更新点赞数 -->
+    <update id="updateLikeCount">
+        UPDATE t_comment
+        SET like_count = #{likeCount},
+            update_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <!-- 获取平均评分 -->
+    <select id="getAverageRating" resultType="java.lang.Double">
+        SELECT AVG(rating)
+        FROM t_comment
+        WHERE target_type = #{targetType}
+          AND target_id = #{targetId}
+          AND rating IS NOT NULL
+          AND status = 1
+          AND audit_status = 1
+    </select>
+
+    <!-- 获取评分分布 -->
+    <select id="getRatingDistribution" resultType="java.util.Map">
+        SELECT
+            rating,
+            COUNT(*) as count
+        FROM t_comment
+        WHERE target_type = #{targetType}
+          AND target_id = #{targetId}
+          AND rating IS NOT NULL
+          AND status = 1
+          AND audit_status = 1
+        GROUP BY rating
+        ORDER BY rating
+    </select>
+
+    <!-- 获取指定目标类型的所有有效评分记录，用于推荐算法 -->
+    <select id="getAllRatingsByTargetType" resultMap="commentResultMap">
+        SELECT user_id, target_id, rating
+        FROM t_comment
+        WHERE target_type = #{targetType}
+          AND rating IS NOT NULL
+          AND status = 1
+          AND audit_status = 1
+    </select>
+
+</mapper>

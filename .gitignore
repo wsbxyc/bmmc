@@ -1,0 +1,100 @@
+
+HELP.md
+target/
+!.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+### STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+
+### IntelliJ IDEA ###
+.idea
+*.iws
+*.iml
+*.ipr
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### Logs ###
+*.log
+
+
+# Logs
+logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+.DS_Store
+dist
+dist-ssr
+coverage
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+*.tsbuildinfo
+
+.eslintcache
+
+# Cypress
+/cypress/videos/
+/cypress/screenshots/
+
+# Vitest
+__screenshots__/
+
+# 
+# 后端配置
+B_F_M_Share/src/main/resources/application.properties
+B_F_M_Share/src/main/resources/application.yml
+B_F_M_Share/src/main/resources/application-dev.yml
+B_F_M_Share/src/main/resources/application-prod.yml
+B_F_M_Share/src/main/resources/application-test.yml
+B_F_M_Share/src/main/java/com/edu/b_f_m_share/config/EmailConfig.java
+B_F_M_Share/src/main/java/com/edu/b_f_m_share/config/WebMvcConfiguration.java
+
+# 前端配置
+B_F_M_Share_vue/.env.local
+B_F_M_Share_vue/.env.*.local
+
+
+B_F_M_Share/src/main/resources/static/images/uploads/
+B_F_M_Share/src/main/resources/static/images/chat/
+uploads/
+
+
+Thumbs.db
+.DS_Store
+*.tmp
+
+
+.mvn/wrapper/maven-wrapper.jar
+.mvn/jvm.config
+.mvn/maven.config
